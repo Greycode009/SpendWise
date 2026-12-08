@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_WINDOW_MS, editTimeLeft, formatTimeLeft, isLocked, recordPermissions } from '../src/index.js';
+import {
+  EDIT_WINDOW_MS,
+  EXPENSE_EDIT_WINDOW_MS,
+  describeWindow,
+  editTimeLeft,
+  editWindow,
+  formatTimeLeft,
+  isLocked,
+  recordPermissions,
+} from '../src/index.js';
 
 const created = '2026-12-08T10:00:00.000Z';
 const at = (min) => new Date(Date.parse(created) + min * 60_000);
@@ -26,8 +35,22 @@ describe('edit locks', () => {
     expect(recordPermissions('transactions', rec, at(1))).toEqual({ edit: true, delete: true });
   });
 
-  it('formats a countdown', () => {
+  it('keeps expenses open for a day, income for five minutes', () => {
+    const expense = { createdAt: created, type: 'expense' };
+    const income = { createdAt: created, type: 'income' };
+    expect(editWindow('transactions', expense)).toBe(EXPENSE_EDIT_WINDOW_MS);
+    expect(recordPermissions('transactions', expense, at(10))).toEqual({ edit: true, delete: true });
+    expect(recordPermissions('transactions', expense, at(23 * 60))).toEqual({ edit: true, delete: true });
+    expect(recordPermissions('transactions', expense, at(24 * 60))).toEqual({ edit: false, delete: false });
+    expect(recordPermissions('transactions', income, at(10))).toEqual({ edit: false, delete: false });
+    expect(editWindow('loans', { type: 'expense' })).toBe(EDIT_WINDOW_MS);
+  });
+
+  it('formats a countdown and a window', () => {
     expect(formatTimeLeft(245_000)).toBe('4:05');
     expect(formatTimeLeft(500)).toBe('0:01');
+    expect(formatTimeLeft(EXPENSE_EDIT_WINDOW_MS - 60_000)).toBe('23 h 59 min');
+    expect(describeWindow(EXPENSE_EDIT_WINDOW_MS)).toBe('1 day');
+    expect(describeWindow(EDIT_WINDOW_MS)).toBe('5 minutes');
   });
 });

@@ -26,22 +26,35 @@ describe('edit locks', () => {
     return res.body.data;
   };
 
-  it('lets an entry change for 5 minutes, then refuses edits and deletes', async () => {
+  it('lets an expense change for a day, then refuses edits and deletes', async () => {
     const tx = await newExpense();
+    await age('transaction', tx.id, 23 * 60);
     expect((await api().patch(`/api/transactions/${tx.id}`).set(user.auth).send({ amount: 26000 })).status).toBe(200);
 
-    await age('transaction', tx.id);
+    await age('transaction', tx.id, 25 * 60);
     const edit = await api().patch(`/api/transactions/${tx.id}`).set(user.auth).send({ amount: 27000 });
     expect(edit.status).toBe(409);
-    expect(edit.body.error.code).toBe('LOCKED');
+    expect(edit.body.error).toMatchObject({ code: 'LOCKED', message: 'Expenses can only be changed for 1 day after saving' });
     expect((await api().delete(`/api/transactions/${tx.id}`).set(user.auth)).status).toBe(409);
     expect((await api().get(`/api/transactions/${tx.id}`).set(user.auth)).body.data.amount).toBe(26000);
+  });
+
+  it('locks income after 5 minutes, and a locked income entry cannot become an expense', async () => {
+    const tx = (await api().post('/api/transactions').set(user.auth).send({ type: 'income', amount: 500000, date: '2026-12-01', description: 'Salary' })).body.data;
+    expect((await api().patch(`/api/transactions/${tx.id}`).set(user.auth).send({ amount: 510000 })).status).toBe(200);
+
+    await age('transaction', tx.id);
+    const edit = await api().patch(`/api/transactions/${tx.id}`).set(user.auth).send({ amount: 520000 });
+    expect(edit.status).toBe(409);
+    expect(edit.body.error.message).toBe('Income entries can only be changed for 5 minutes after saving');
+    expect((await api().patch(`/api/transactions/${tx.id}`).set(user.auth).send({ type: 'expense' })).status).toBe(409);
+    expect((await api().delete(`/api/transactions/${tx.id}`).set(user.auth)).status).toBe(409);
   });
 
   it('rejects late sync changes but accepts an offline edit made in time and harmless re-sends', async () => {
     const tx = await newExpense();
     const created = await prisma.transaction.findUnique({ where: { id: tx.id } });
-    await age('transaction', tx.id);
+    await age('transaction', tx.id, 25 * 60);
     const createdAt = (await prisma.transaction.findUnique({ where: { id: tx.id } })).createdAt;
     const data = { type: 'expense', amount: 25000, categoryId: food.id, date: '2026-12-01', description: 'Lunch' };
 
