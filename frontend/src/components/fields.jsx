@@ -19,7 +19,7 @@ export function AmountInput({ value, onChange, autoFocus, tone = 'expense', erro
   const currency = useCurrency();
   const id = useId();
   const symbol = formatMoney(0, currency).replace(/[\d.,\s]/g, '') || currency;
-  const color = { expense: 'text-fg', income: 'text-income', lent: 'text-lent', borrowed: 'text-borrowed' }[tone];
+  const color = { expense: 'text-expense', income: 'text-income', lent: 'text-lent', borrowed: 'text-borrowed' }[tone];
   return (
     <div>
       <label htmlFor={id} className="field-label">

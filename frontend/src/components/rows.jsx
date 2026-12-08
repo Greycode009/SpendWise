@@ -38,7 +38,7 @@ export function TransactionRow({ tx, category, showDate = false }) {
         </p>
         {meta && <p className="truncate text-sm text-fg-3">{meta}</p>}
       </div>
-      <Money value={isIncome ? tx.amount : -tx.amount} signed className={cx('text-[15px]', isIncome ? 'text-income' : 'text-fg')} />
+      <Money value={isIncome ? tx.amount : -tx.amount} signed className={cx('text-[15px]', isIncome ? 'text-income' : 'text-expense')} />
       <span className="sr-only">{isIncome ? 'income' : 'expense'}</span>
     </Link>
   );

@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { TransactionRow, groupByDay } from '../components/rows.jsx';
 import { EmptyState, Money, MonthSwitcher, Segmented, Skeleton } from '../components/ui.jsx';
 import { useCategoryMap, useTransactions } from '../hooks/useFinance.js';
-import { dayLabel } from '../utils/format.js';
+import { cx, dayLabel } from '../utils/format.js';
 
 export default function Transactions() {
   const transactions = useTransactions();
@@ -82,13 +82,13 @@ export default function Transactions() {
           <div>
             <dt className="text-sm text-fg-2">Out</dt>
             <dd>
-              <Money value={expense} className="text-[15px]" />
+              <Money value={expense} className="text-[15px] text-expense" />
             </dd>
           </div>
           <div>
             <dt className="text-sm text-fg-2">Net</dt>
             <dd>
-              <Money value={income - expense} signed className="text-[15px]" />
+              <Money value={income - expense} signed className={cx('text-[15px]', income > expense ? 'text-income' : income < expense ? 'text-expense' : undefined)} />
             </dd>
           </div>
         </dl>

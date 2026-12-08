@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AtSign, ChevronRight, Coins, Download, LogOut, Monitor, Moon, RefreshCw, Smartphone, Sun, Tags, UserRound } from 'lucide-react';
-import { CURRENCIES } from '@spendwise/shared';
+import { CURRENCIES, formatBS, todayISO } from '@spendwise/shared';
 import CurrencySheet from '../components/CurrencySheet.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { ConfirmSheet, Section, Segmented, Sheet } from '../components/ui.jsx';
@@ -11,11 +11,42 @@ import { TextField } from '../components/fields.jsx';
 import { useData } from '../hooks/useData.jsx';
 import { useInstallPrompt } from '../hooks/useInstallPrompt.js';
 import { useSession } from '../hooks/useSession.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { useBrand, useTheme } from '../hooks/useTheme.js';
+import { BRANDS } from '../brand/palettes.js';
+import { BrandMark } from '../components/Logo.jsx';
+import { useDateStyle } from '../hooks/useDateStyle.js';
 import { getMeta, setMeta } from '../db/db.js';
 import { logout } from '../services/auth.js';
 import { session as sessionStore } from '../services/session.js';
 import { cx } from '../utils/format.js';
+
+/** The brand colour, shown as the app icon it gives. Native radios, so arrow keys work. */
+function BrandPicker({ value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-fg-2">Colour</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {Object.entries(BRANDS).map(([id, b]) => (
+          <label
+            key={id}
+            className={cx(
+              'card flex cursor-pointer items-center gap-3 p-3 transition-shadow duration-150 ease-out has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-fg',
+              value === id ? 'ring-2 ring-fg' : 'hover:ring-1 hover:ring-line-strong',
+            )}
+          >
+            <input type="radio" name="brand" value={id} checked={value === id} onChange={() => onChange(id)} className="sr-only" />
+            <BrandMark brand={id} className="size-10 rounded-[10px]" />
+            <span className="min-w-0">
+              <span className="block text-[15px] font-medium">{b.name}</span>
+              <span className="block truncate text-xs text-fg-3">{b.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-fg-3">Sets the app icon too. An app already installed keeps the icon it was installed with</p>
+    </fieldset>
+  );
+}
 
 function Row({ icon: Icon, label, value, to, onClick, children, tone }) {
   const Tag = to ? Link : onClick ? 'button' : 'div';
@@ -40,6 +71,8 @@ export default function Settings() {
   const user = useSession()?.user;
   const { db, engine } = useData();
   const [theme, setTheme] = useTheme();
+  const [brand, setBrand] = useBrand();
+  const [dateStyle, setDateStyle] = useDateStyle();
   const { status: installStatus, install, isIOS } = useInstallPrompt();
   const sync = useSyncSummary();
   const toast = useToast();
@@ -90,6 +123,8 @@ export default function Settings() {
         </Section>
 
         <Section title="Appearance">
+          <BrandPicker value={brand} onChange={setBrand} />
+          <p className="mt-5 mb-2 text-sm font-medium text-fg-2">Theme</p>
           <Segmented
             label="Theme"
             value={theme}
@@ -100,6 +135,18 @@ export default function Settings() {
               { value: 'dark', label: <><Moon className="size-4" strokeWidth={1.5} aria-hidden="true" />Dark</> },
             ]}
           />
+          <p className="mt-5 mb-2 text-sm font-medium text-fg-2">Dates</p>
+          <Segmented
+            label="Dates"
+            value={dateStyle}
+            onChange={setDateStyle}
+            options={[
+              { value: 'both', label: 'Both' },
+              { value: 'bs', label: 'Nepali (BS)' },
+              { value: 'ad', label: 'English' },
+            ]}
+          />
+          <p className="mt-2 text-sm text-fg-3">Today is {formatBS(todayISO())} in Bikram Sambat</p>
         </Section>
 
         <Section title="Data">

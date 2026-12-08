@@ -170,20 +170,8 @@ export function RepaymentSheet({ open, onClose, loan, repayment }) {
   );
 }
 
-const COLORS = [
-  ['#e0773a', 'Orange'],
-  ['#d4a72c', 'Mustard'],
-  ['#7da344', 'Olive'],
-  ['#2f9e72', 'Green'],
-  ['#1f8a86', 'Teal'],
-  ['#3b82c4', 'Blue'],
-  ['#5b6bd6', 'Indigo'],
-  ['#8a63c9', 'Violet'],
-  ['#c157a6', 'Plum'],
-  ['#d9536b', 'Rose'],
-  ['#c8463d', 'Red'],
-  ['#78716c', 'Stone'],
-];
+/* Kept on the record for older data; the app no longer shows category colours. */
+const DEFAULT_COLOR = '#78716c';
 
 export function CategorySheet({ open, onClose, category }) {
   const { save } = useData();
@@ -191,7 +179,6 @@ export function CategorySheet({ open, onClose, category }) {
   const [name, setName] = useState('');
   const [type, setType] = useState('expense');
   const [icon, setIcon] = useState(CATEGORY_ICONS[0][0]);
-  const [color, setColor] = useState(COLORS[0][0]);
   const [error, setError] = useState(null);
   const [busy, run] = useSubmit((msg) => toast(msg, { tone: 'error' }));
 
@@ -200,7 +187,6 @@ export function CategorySheet({ open, onClose, category }) {
       setName(category?.name ?? '');
       setType(category?.type ?? 'expense');
       setIcon(category?.icon ?? CATEGORY_ICONS[0][0]);
-      setColor(category?.color ?? COLORS[0][0]);
       setError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,7 +196,7 @@ export function CategorySheet({ open, onClose, category }) {
     e.preventDefault();
     if (!name.trim()) return setError('Enter a name');
     run(async () => {
-      await save('categories', { ...(category || {}), name: name.trim(), type, icon: icon || null, color });
+      await save('categories', { ...(category || {}), name: name.trim(), type, icon: icon || null, color: category?.color ?? DEFAULT_COLOR });
       toast(category ? 'Category updated' : 'Category added');
       onClose();
     });
@@ -256,23 +242,6 @@ export function CategorySheet({ open, onClose, category }) {
               >
                 <Icon className="size-[18px]" strokeWidth={1.5} aria-hidden="true" />
               </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend className="field-label">Colour</legend>
-          <div className="flex flex-wrap gap-2">
-            {COLORS.map(([c, label]) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                className={cx('size-8 rounded-full ring-offset-2 ring-offset-card transition-shadow duration-150', color === c && 'ring-2 ring-fg')}
-                style={{ backgroundColor: c }}
-                aria-pressed={color === c}
-                aria-label={label}
-                title={label}
-              />
             ))}
           </div>
         </fieldset>

@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
+import { manifestFor } from './pwa-manifest.js';
+import { BRANDS, DEFAULT_BRAND } from './src/brand/palettes.js';
+
+const OTHER_BRANDS = Object.keys(BRANDS).filter((b) => b !== DEFAULT_BRAND);
 
 const API_TARGET = process.env.VITE_DEV_API || 'http://localhost:4000';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -22,39 +26,14 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
-      manifest: {
-        id: '/',
-        name: 'SpendWise — Personal Finance',
-        short_name: 'SpendWise',
-        description: 'Offline-first money tracker: income, expenses, lending and borrowing.',
-        lang: 'en',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        orientation: 'portrait',
-        theme_color: '#f6f6f4',
-        background_color: '#f6f6f4',
-        categories: ['finance', 'productivity'],
-        icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-        shortcuts: [
-          { name: 'Add expense', short_name: 'Expense', url: '/add?type=expense', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-          { name: 'Add income', short_name: 'Income', url: '/add?type=income', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-        ],
-        screenshots: [
-          { src: '/screenshots/mobile-dashboard.png', sizes: '1080x2200', type: 'image/png', form_factor: 'narrow', label: 'Dashboard' },
-          { src: '/screenshots/mobile-add.png', sizes: '1080x2200', type: 'image/png', form_factor: 'narrow', label: 'Fast entry' },
-          { src: '/screenshots/desktop-dashboard.png', sizes: '1440x900', type: 'image/png', form_factor: 'wide', label: 'Dashboard on desktop' },
-        ],
-      },
+      manifest: manifestFor(),
       workbox: {
         // Cache the app shell so the app opens with no connection. Financial
         // data is NOT cached here — it lives in IndexedDB.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
-        globIgnores: ['screenshots/**'],
+        // Vietnamese glyphs are never shown; the browser fetches them on demand if they ever are.
+        // Icons for the other brand colours are only fetched when installing in that colour.
+        globIgnores: ['screenshots/**', '**/*-vietnamese-*', ...OTHER_BRANDS.map((b) => `icons/${b}/**`)],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

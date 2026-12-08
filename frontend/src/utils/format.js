@@ -1,28 +1,56 @@
-import { addDays, todayISO } from '@spendwise/shared';
+import { addDays, formatBS, toBS, todayISO } from '@spendwise/shared';
+import { getDateStyle } from '../hooks/useDateStyle.js';
 
 const parse = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
 
-/** "2026-09-11" → "11 Sep 2026" */
-export function formatDate(iso, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
-  if (!iso) return '';
-  return parse(iso).toLocaleDateString(undefined, opts);
+/** Put the English and Bikram Sambat forms together as the date style asks. */
+function withBS(iso, ad, { year }) {
+  const style = getDateStyle();
+  if (style === 'ad') return ad;
+  const bs = formatBS(iso, { year });
+  if (!bs) return ad; // outside the BS table
+  return style === 'bs' ? bs : `${ad} · ${bs}`;
 }
 
-/** Friendly day label for list headers: Today, Yesterday, Mon 8 Sep, 8 Sep 2025 */
+/** "2026-09-11" → "11 Sep 2026 · Bhadra 26, 2083" (depends on the date style) */
+export function formatDate(iso, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+  if (!iso) return '';
+  return withBS(iso, parse(iso).toLocaleDateString(undefined, opts), { year: Boolean(opts.year) });
+}
+
+/** English date only, whatever the date style. */
+export function formatDateAD(iso, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+  return iso ? parse(iso).toLocaleDateString(undefined, opts) : '';
+}
+
+/** Friendly day label for list headers: Today, Yesterday, "Mon 8 Sep · Bhadra 23" */
 export function dayLabel(iso, today = todayISO()) {
   if (iso === today) return 'Today';
   if (iso === addDays(today, -1)) return 'Yesterday';
   if (iso === addDays(today, 1)) return 'Tomorrow';
   const sameYear = iso.slice(0, 4) === today.slice(0, 4);
-  return parse(iso).toLocaleDateString(undefined, {
+  const ad = parse(iso).toLocaleDateString(undefined, {
     weekday: sameYear ? 'short' : undefined,
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
   });
+  return withBS(iso, ad, { year: toBS(iso)?.year !== toBS(today)?.year });
+}
+
+/** Short date for a ledger column: "Mangsir 20", or "6 Dec" when dates are English only. */
+export function khataDate(iso, { year = false } = {}) {
+  const ad = parse(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
+  if (getDateStyle() === 'ad') return ad;
+  return formatBS(iso, { year }) || ad;
+}
+
+/** Today's Bikram Sambat date, "Mangsir 22, 2083", or '' when dates are English only. */
+export function bsTodayLabel(today = todayISO()) {
+  return getDateStyle() === 'ad' ? '' : formatBS(today);
 }
 
 /** "2026-09" → "September 2026" */
@@ -52,14 +80,6 @@ export function timeAgo(isoTimestamp) {
 export function initials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
-}
-
-/** Stable pleasant colour for a person's avatar. */
-export function avatarColor(seed = '') {
-  const palette = ['#0f766e', '#7c3aed', '#c2410c', '#0369a1', '#be185d', '#4d7c0f', '#b45309', '#4338ca'];
-  let h = 0;
-  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return palette[h % palette.length];
 }
 
 export const cx = (...classes) => classes.filter(Boolean).join(' ');

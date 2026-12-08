@@ -87,6 +87,7 @@ export function InviteCard({ invite }) {
       </p>
       <p className="mt-1 truncate text-sm text-fg-3">{invite.from.email}</p>
       <p className="mt-2 text-sm text-fg-2">You will see what they recorded and can settle from your account. They confirm each payment.</p>
+      <p className="mt-2 text-sm text-fg-2">These loans count in your balance. If you already recorded them yourself, delete your copies after accepting so they aren't counted twice.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -133,18 +134,26 @@ export function WaitingForYou() {
 
 /** People who shared their loans with you, linking to each shared ledger. */
 export function SharedWithYou() {
-  const { shared } = useSharing();
+  const { shared, sharedLoans } = useSharing();
+  const currency = useCurrency();
   if (!shared.length) return null;
+  const converted = new Map(sharedLoans.loans.map((l) => [l.id, l]));
   return (
     <section aria-labelledby="shared-title" className="mt-8">
       <h2 id="shared-title" className="mb-3 text-[17px] font-medium">
         Shared with you
       </h2>
+      <p className="-mt-1 mb-3 text-sm text-fg-3">These count in your balance, at today's rate when kept in another currency</p>
       <div className="list">
         {shared.map((s) => {
           const youOwe = s.loans.filter((l) => l.direction === 'borrowed').reduce((t, l) => t + l.outstanding, 0);
           const owedToYou = s.loans.filter((l) => l.direction === 'lent').reduce((t, l) => t + l.outstanding, 0);
           const net = owedToYou - youOwe;
+          // Their currency is not yours: also show it in yours, at today's rate.
+          const mine =
+            s.owner.currency !== currency && s.loans.every((l) => converted.has(l.id))
+              ? s.loans.reduce((t, l) => t + (l.direction === 'lent' ? 1 : -1) * converted.get(l.id).outstanding, 0)
+              : null;
           return (
             <Link key={s.linkId} to={`/shared/${s.linkId}`} className="row-link flex min-h-16 items-center gap-3 px-4 py-3">
               <UserCheck className="size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" />
@@ -157,6 +166,7 @@ export function SharedWithYou() {
               <span className="text-right">
                 <span className="block text-xs text-fg-3">{net > 0 ? 'owes you' : net < 0 ? 'you owe' : 'settled'}</span>
                 <span className={net > 0 ? 'num text-lent' : net < 0 ? 'num text-borrowed' : 'num text-fg-3'}>{formatMoney(Math.abs(net), s.owner.currency)}</span>
+                {mine !== null && net !== 0 && <span className="num block text-xs text-fg-3">≈ {formatMoney(Math.abs(mine), currency)}</span>}
               </span>
               <ChevronRight className="size-4 shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" />
             </Link>

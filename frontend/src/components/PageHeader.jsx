@@ -27,8 +27,8 @@ export default function PageHeader({ title, subtitle, back, actions, className }
           <ArrowLeft className="size-5" strokeWidth={1.5} />
         </button>
       )}
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl leading-tight font-medium sm:text-[28px]">{title}</h1>
+      <div className="title-margin min-w-0 flex-1">
+        <h1 className="font-display truncate text-[24px] leading-tight font-medium tracking-[-0.01em] sm:text-[30px]">{title}</h1>
         {subtitle && <p className="mt-1 truncate text-sm text-fg-2">{subtitle}</p>}
       </div>
       {actions}

@@ -92,9 +92,13 @@ export function personBalances(people = [], loans = [], repayments = []) {
  *             + repayments received − repayments paid
  * netWorth  = balance + owedToMe − iOwe  (equals income − expenses)
  *
+ * shared: loans other accounts recorded with this user, from this user's side
+ * ({ direction, amount, repaid } in this user's currency, see sharedLoansIn).
+ * They count like the user's own loans.
+ *
  * periodIncome / periodExpense are for the given month ("YYYY-MM").
  */
-export function computeSummary({ transactions = [], loans = [], repayments = [], month } = {}) {
+export function computeSummary({ transactions = [], loans = [], repayments = [], shared = [], month } = {}) {
   const txs = transactions.filter(alive);
   const liveLoans = loans.filter(alive);
   const loanById = new Map(liveLoans.map((l) => [l.id, l]));
@@ -114,8 +118,21 @@ export function computeSummary({ transactions = [], loans = [], repayments = [],
     else repaymentsPaid += Math.round(Number(r.amount));
   }
 
-  const { owedToMe, iOwe } = loanTotals(liveLoans, repayments);
-  const balance = totalIncome - totalExpense - lent + borrowed + repaymentsReceived - repaymentsPaid;
+  let { owedToMe, iOwe } = loanTotals(liveLoans, repayments);
+  let balance = totalIncome - totalExpense - lent + borrowed + repaymentsReceived - repaymentsPaid;
+
+  // Loans another account recorded with you move your money the same way as your own.
+  for (const l of shared) {
+    const amount = Math.round(Number(l.amount));
+    const repaid = Math.min(amount, Math.round(Number(l.repaid) || 0));
+    if (l.direction === 'lent') {
+      balance += repaid - amount;
+      owedToMe += amount - repaid;
+    } else {
+      balance += amount - repaid;
+      iOwe += amount - repaid;
+    }
+  }
 
   const m = month || monthKey(todayISO());
   const inMonth = txs.filter((t) => monthKey(t.date) === m);
@@ -135,6 +152,32 @@ export function computeSummary({ transactions = [], loans = [], repayments = [],
     owedToMe,
     iOwe,
   };
+}
+
+/**
+ * Shared ledgers (as /sharing returns them) → loans for computeSummary, in `currency`.
+ *
+ * A ledger kept in another currency is converted at today's rate: `rates` maps a
+ * currency code to how many of it one unit of `currency` buys. Ledgers whose rate
+ * is not known yet are left out and their currencies listed in `missing`.
+ */
+export function sharedLoansIn(shared = [], currency, rates = null) {
+  const loans = [];
+  const missing = new Set();
+  for (const s of shared) {
+    const from = s.owner?.currency || currency;
+    const rate = from === currency ? 1 : Number(rates?.[from]);
+    if (!(rate > 0)) {
+      if (s.loans?.length) missing.add(from);
+      continue;
+    }
+    for (const l of s.loans || []) {
+      const amount = Math.round(Number(l.amount) / rate);
+      const repaid = Math.min(amount, Math.round(Number(l.repaid || 0) / rate));
+      loans.push({ id: l.id, direction: l.direction, amount, repaid, outstanding: amount - repaid, currency: from });
+    }
+  }
+  return { loans, missing: [...missing] };
 }
 
 /**

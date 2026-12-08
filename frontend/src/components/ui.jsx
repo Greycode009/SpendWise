@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { formatMoney, shiftMonth } from '@spendwise/shared';
 import { useCurrency } from '../hooks/useSession.js';
-import { avatarColor, cx, initials, monthLabel } from '../utils/format.js';
+import { cx, initials, monthLabel } from '../utils/format.js';
 import { categoryIcon } from './icons.js';
 
 // ------------------------------------------------------------ money
@@ -42,15 +42,12 @@ export function FitMoney({ value, max = 48, className, signed = false }) {
 const TILE = { lg: 'size-12 rounded-xl', md: 'size-10 rounded-lg', sm: 'size-8 rounded-lg' };
 const GLYPH = { lg: 'size-5', md: 'size-[18px]', sm: 'size-4' };
 
-/** Neutral tile with a line icon; the category colour is a small dot, never the icon. */
+/** Neutral tile with a line icon. Categories are told apart by icon and name, not colour. */
 export function CategoryIcon({ category, size = 'md' }) {
   const Icon = categoryIcon(category?.icon);
   return (
     <span className={cx('relative grid shrink-0 place-items-center bg-raised text-fg-2', TILE[size])} aria-hidden="true">
       <Icon className={GLYPH[size]} strokeWidth={1.5} />
-      {category?.color && (
-        <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-card" style={{ backgroundColor: category.color }} />
-      )}
     </span>
   );
 }
@@ -59,8 +56,7 @@ export function Avatar({ name, size = 'md' }) {
   const dims = size === 'lg' ? 'size-12 text-base' : size === 'sm' ? 'size-8 text-xs' : 'size-10 text-sm';
   return (
     <span
-      className={cx('grid shrink-0 place-items-center rounded-full font-medium text-white', dims)}
-      style={{ backgroundColor: avatarColor(name) }}
+      className={cx('grid shrink-0 place-items-center rounded-full bg-raised font-medium text-fg-2 ring-1 ring-line', dims)}
       aria-hidden="true"
     >
       {initials(name)}

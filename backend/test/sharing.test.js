@@ -44,10 +44,10 @@ describe('sharing loans with another account', () => {
     const [shared] = after.shared;
     expect(shared.owner).toMatchObject({ name: 'Sita', currency: 'NPR' });
     expect(shared.loans).toEqual([
-      expect.objectContaining({ id: loan.id, direction: 'borrowed', amount: 500000, outstanding: 500000, date: '2026-11-18' }),
+      expect.objectContaining({ id: loan.id, direction: 'borrowed', amount: 500000, outstanding: 500000, date: '2026-11-18', note: 'bike repair' }),
     ]);
-    // The owner's private notes and what they call the friend stay private.
-    expect(JSON.stringify(after)).not.toMatch(/bike repair|private note|Aarav from work/);
+    // Both sides see what the loan was for; the note on the person and what the owner calls them stay private.
+    expect(JSON.stringify(after)).not.toMatch(/private note|Aarav from work/);
 
     expect((await get(owner, '/api/sharing')).body.links).toEqual([expect.objectContaining({ personId: person.id, status: 'accepted' })]);
   });

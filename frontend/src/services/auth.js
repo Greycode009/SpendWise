@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL } from './api.js';
 import { session } from './session.js';
 import { deleteUserDb } from '../db/db.js';
+import { forgetSharing } from './sharingCache.js';
 
 export async function login(email, password) {
   const { data } = await axios.post(`${API_URL}/auth/login`, { email, password }, { timeout: 20_000 });
@@ -26,5 +27,8 @@ export async function logout() {
     axios.post(`${API_URL}/auth/logout`, { refreshToken: current.refreshToken }, { timeout: 5_000 }).catch(() => {});
   }
   session.clear();
-  if (current.user?.id) await deleteUserDb(current.user.id).catch(() => {});
+  if (current.user?.id) {
+    forgetSharing(current.user.id);
+    await deleteUserDb(current.user.id).catch(() => {});
+  }
 }

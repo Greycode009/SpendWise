@@ -6,11 +6,13 @@ import { PersonSheet } from '../components/sheets.jsx';
 import { SharedWithYou, WaitingForYou } from '../components/sharing.jsx';
 import { Avatar, EmptyState, FitMoney, Money, Segmented, Skeleton } from '../components/ui.jsx';
 import { usePeople, usePersonBalances } from '../hooks/useFinance.js';
+import { useSharing } from '../hooks/useSharing.jsx';
 import { cx } from '../utils/format.js';
 
 export default function People() {
   const people = usePeople();
   const balances = usePersonBalances();
+  const { sharedLoans } = useSharing();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('active');
@@ -30,8 +32,13 @@ export default function People() {
       owedToMe += b.owedToMe;
       iOwe += b.iOwe;
     }
+    // Loans other accounts shared with you, in your currency.
+    for (const l of sharedLoans.loans) {
+      if (l.direction === 'lent') owedToMe += l.outstanding;
+      else iOwe += l.outstanding;
+    }
     return { owedToMe, iOwe };
-  }, [balances]);
+  }, [balances, sharedLoans]);
 
   return (
     <div>
