@@ -4,14 +4,14 @@ import { EmptyState } from '../components/ui.jsx';
 
 export default function NotFound() {
   return (
-    <div className="pt-10">
+    <div className="pt-12">
       <EmptyState
         icon={Compass}
         title="Page not found"
-        text="That page doesn't exist."
+        text="There is no screen at this address"
         action={
-          <Link to="/" className="btn-primary btn">
-            Go home
+          <Link to="/" className="btn btn-primary">
+            Go to Home
           </Link>
         }
       />

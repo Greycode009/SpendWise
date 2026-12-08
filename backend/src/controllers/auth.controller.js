@@ -1,4 +1,5 @@
 import * as auth from '../services/auth.service.js';
+import { convertCurrency as convertCurrencyService } from '../services/currency.service.js';
 
 const ua = (req) => req.get('user-agent');
 
@@ -25,4 +26,8 @@ export async function me(req, res) {
 
 export async function updateMe(req, res) {
   res.json({ user: await auth.updateProfile(req.userId, req.valid.body) });
+}
+
+export async function convertCurrency(req, res) {
+  res.json(await convertCurrencyService(req.userId, req.valid.body));
 }

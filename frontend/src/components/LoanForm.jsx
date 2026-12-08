@@ -6,7 +6,7 @@ import { useData } from '../hooks/useData.jsx';
 import { useOnline } from '../hooks/useOnline.js';
 import { useToast } from './Toast.jsx';
 import { AmountInput, DateField, TextField } from './fields.jsx';
-import { Avatar } from './ui.jsx';
+import { Avatar, Spinner } from './ui.jsx';
 import { cx } from '../utils/format.js';
 
 /**
@@ -38,10 +38,12 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
     e.preventDefault();
     const minor = toMinor(amount);
     const next = {};
+    if (saving) return;
     if (!minor) next.amount = 'Enter an amount greater than zero';
     else if (minor < minAmount) next.amount = 'Amount cannot be less than what was already repaid';
     if (!personId && !newName.trim()) next.person = 'Choose a person or add a new one';
-    if (dueDate && dueDate < date) next.dueDate = 'Due date cannot be before the loan date';
+    if (!date) next.date = 'Pick a date';
+    if (dueDate && date && dueDate < date) next.dueDate = 'Due date cannot be before the loan date';
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -61,15 +63,17 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
         dueDate: dueDate || null,
         note: note.trim() || null,
       });
-      toast(online ? 'Saved' : 'Saved on this device — will sync when online', { tone: online ? 'success' : 'offline' });
+      toast(online ? 'Saved' : 'Saved on this device, will sync when online', { tone: online ? 'success' : 'offline' });
       onDone?.(pid);
+    } catch (err) {
+      toast(err?.message ? `Could not save: ${err.message}` : 'Could not save. Try again', { tone: 'error' });
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form className="space-y-5" onSubmit={submit}>
+    <form className="space-y-6" onSubmit={submit} noValidate>
       <AmountInput
         value={amount}
         onChange={(v) => {
@@ -82,74 +86,81 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
         label={lent ? 'Amount lent' : 'Amount borrowed'}
       />
 
-      <div>
-        <p className="field-label">{lent ? 'Lent to' : 'Borrowed from'}</p>
+      <fieldset>
+        <legend className="field-label">{lent ? 'Lent to' : 'Borrowed from'}</legend>
         {sortedPeople.length > 0 && (
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            {sortedPeople.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  setPersonId(p.id);
-                  setAdding(false);
-                  setErrors((x) => ({ ...x, person: null }));
-                }}
-                aria-pressed={personId === p.id && !showNewInput}
-                className={cx(
-                  'flex w-20 shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 text-xs font-medium transition',
-                  personId === p.id && !showNewInput
-                    ? 'border-brand-600 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/15'
-                    : 'border-transparent bg-white dark:bg-slate-900',
-                )}
-              >
-                <Avatar name={p.name} />
-                <span className="w-full truncate text-center">{p.name}</span>
-              </button>
-            ))}
+            {sortedPeople.map((p) => {
+              const active = personId === p.id && !showNewInput;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setPersonId(p.id);
+                    setAdding(false);
+                    setErrors((x) => ({ ...x, person: null }));
+                  }}
+                  aria-pressed={active}
+                  className={cx(
+                    'flex w-20 shrink-0 flex-col items-center gap-2 rounded-lg border px-1 py-3 text-xs transition-colors duration-150 ease-out',
+                    active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-card text-fg-2 hover:border-line-strong',
+                  )}
+                >
+                  <Avatar name={p.name} />
+                  <span className="w-full truncate text-center">{p.name}</span>
+                </button>
+              );
+            })}
             <button
               type="button"
+              aria-pressed={showNewInput}
               onClick={() => {
                 setAdding(true);
                 setPersonId(null);
               }}
               className={cx(
-                'flex w-20 shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-dashed px-1 py-2.5 text-xs font-medium',
-                showNewInput ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-slate-300 text-slate-500 dark:border-slate-700',
+                'flex w-20 shrink-0 flex-col items-center gap-2 rounded-lg border border-dashed px-1 py-3 text-xs transition-colors duration-150 ease-out',
+                showNewInput ? 'border-accent text-accent-ink' : 'border-line-strong text-fg-3 hover:text-fg',
               )}
             >
               <span className="grid size-10 place-items-center">
-                <UserPlus className="size-5" />
+                <UserPlus className="size-[18px]" strokeWidth={1.5} aria-hidden="true" />
               </span>
-              New
+              New person
             </button>
           </div>
         )}
         {showNewInput && (
           <input
             className="input mt-2"
-            placeholder="Person's name"
+            placeholder="Their name"
             value={newName}
             maxLength={LIMITS.name}
+            autoComplete="off"
             onChange={(e) => {
               setNewName(e.target.value);
               setErrors((x) => ({ ...x, person: null }));
             }}
             aria-label="New person's name"
+            aria-invalid={Boolean(errors.person)}
+            aria-describedby={errors.person ? 'loan-person-err' : undefined}
           />
         )}
-        {errors.person && <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">{errors.person}</p>}
-      </div>
+        {errors.person && (
+          <p id="loan-person-err" className="mt-2 text-sm text-danger" role="alert">
+            {errors.person}
+          </p>
+        )}
+      </fieldset>
 
-      <DateField label={lent ? 'Date lent' : 'Date borrowed'} value={date} onChange={setDate} />
-      <div>
-        <DateField label="Due date (optional)" value={dueDate} onChange={setDueDate} allowEmpty min={date} />
-        {errors.dueDate && <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">{errors.dueDate}</p>}
-      </div>
-      <TextField label="Note" value={note} onChange={setNote} placeholder={lent ? 'e.g. for bike repair' : 'e.g. trip expenses'} maxLength={LIMITS.note} />
+      <DateField label={lent ? 'Date lent' : 'Date borrowed'} value={date} onChange={setDate} error={errors.date} />
+      <DateField label="Due date (optional)" value={dueDate} onChange={setDueDate} allowEmpty min={date} error={errors.dueDate} />
+      <TextField label="Note" value={note} onChange={setNote} placeholder={lent ? 'For the bike repair' : 'Trip expenses'} maxLength={LIMITS.note} />
 
-      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-slate-100 via-slate-100 to-transparent px-4 pt-4 pb-4 sm:static sm:mx-0 sm:bg-none sm:px-0 dark:from-[#0b1120] dark:via-[#0b1120]">
-        <button type="submit" className="btn-primary btn w-full py-3" disabled={saving}>
+      <div className="sticky bottom-0 -mx-4 border-t border-line bg-page px-4 pt-4 pb-4 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-0">
+        <button type="submit" className="btn btn-primary w-full" disabled={saving}>
+          {saving && <Spinner className="size-4" label="Saving" />}
           {submitLabel}
         </button>
       </div>

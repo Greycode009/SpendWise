@@ -28,7 +28,8 @@ export function createApp() {
           'script-src': ["'self'"],
           'style-src': ["'self'", "'unsafe-inline'"],
           'img-src': ["'self'", 'data:', 'blob:'],
-          'connect-src': ["'self'"],
+          // Exchange rates for the optional currency conversion in Settings.
+          'connect-src': ["'self'", 'https://open.er-api.com'],
           'worker-src': ["'self'"],
           'manifest-src': ["'self'"],
           // Not forced: it would break plain-http use on localhost / a LAN IP.

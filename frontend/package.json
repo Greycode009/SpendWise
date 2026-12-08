@@ -12,6 +12,8 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "axios": "^1.20.0",
     "dexie": "^4.4.6",
     "dexie-react-hooks": "^4.4.0",

@@ -15,6 +15,7 @@ const DataContext = createContext(null);
 
 export function DataProvider({ userId, children }) {
   const [ready, setReady] = useState(null);
+  const [failure, setFailure] = useState(null);
   const current = useSession();
 
   useEffect(() => {
@@ -31,11 +32,20 @@ export function DataProvider({ userId, children }) {
     });
 
     (async () => {
-      const firstRun = !(await getMeta(db, 'lastPulledAt'));
-      const started = engine.start();
-      // On a brand-new device wait for the first download so the user sees their data.
-      if (firstRun && navigator.onLine) await Promise.race([started, new Promise((r) => setTimeout(r, 15_000))]);
-      if (!cancelled) setReady({ db, engine });
+      try {
+        const firstRun = !(await getMeta(db, 'lastPulledAt'));
+        // Sync problems are shown by the sync badge; they never block opening the app.
+        const started = engine.start().catch((err) => console.warn('[sync] first run failed', err));
+        // On a brand-new device wait for the first download so the user sees their data.
+        if (firstRun && navigator.onLine) await Promise.race([started, new Promise((r) => setTimeout(r, 15_000))]);
+        if (!cancelled) setReady({ db, engine });
+      } catch (err) {
+        // Torn down mid-setup (user switched, or StrictMode remount): the db was closed on purpose.
+        if (cancelled) return;
+        // IndexedDB unavailable (private mode in some browsers, storage full, blocked by settings).
+        console.error('[SpendWise] could not open local storage', err);
+        setFailure(err);
+      }
     })();
 
     return () => {
@@ -69,8 +79,26 @@ export function DataProvider({ userId, children }) {
     };
   }, [ready]);
 
-  if (!value) return <Splash message="Setting up SpendWise on this device…" />;
+  if (failure) return <StorageError error={failure} />;
+  if (!value) return <Splash message="Setting up SpendWise on this device" />;
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+function StorageError({ error }) {
+  return (
+    <div className="grid min-h-dvh place-items-center p-6">
+      <div role="alert" className="max-w-sm text-center">
+        <h1 className="text-lg font-medium">SpendWise cannot store data in this browser</h1>
+        <p className="mt-2 text-sm text-fg-2">
+          It keeps your entries on this device so it works offline. Turn off private browsing or free up some storage, then reload.
+        </p>
+        <p className="num mt-2 text-xs text-fg-3">{error?.name || 'StorageError'}</p>
+        <button type="button" className="btn btn-primary mt-6" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function useData() {
