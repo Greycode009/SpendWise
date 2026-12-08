@@ -13,5 +13,8 @@
   },
   "devDependencies": {
     "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "nepali-date-converter": "^3.4.2"
   }
 }

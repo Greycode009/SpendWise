@@ -1,31 +1,40 @@
 /**
- * Regenerates the PWA icons in public/icons from the SVG logo.
- *   npm i -D sharp && npm run icons
- * (The generated PNGs are committed, so this is only needed if the logo changes.)
+ * Regenerates the favicon and the PWA icons in public/ from the bahi-khata mark
+ * in src/brand/mark.js, once per brand colour in src/brand/palettes.js. The
+ * default brand's icons go in public/icons, the others in public/icons/<brand>
+ * with their own manifest. Renders with Playwright, which the e2e tests already
+ * use, so no image library is needed:
+ *   npm run icons -w frontend
+ * (The generated files are committed, so this is only needed if the mark or a palette changes.)
  */
-import sharp from 'sharp';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { markSquare, markSvg } from '../src/brand/mark.js';
+import { BRANDS, DEFAULT_BRAND } from '../src/brand/palettes.js';
+import { manifestFor } from '../pwa-manifest.js';
 
-const bars = `
-  <rect x="14" y="34" width="8" height="16" rx="3" fill="#99f6e4"/>
-  <rect x="28" y="24" width="8" height="26" rx="3" fill="#5eead4"/>
-  <rect x="42" y="14" width="8" height="36" rx="3" fill="#ffffff"/>`;
+writeFileSync('public/favicon.svg', markSvg(DEFAULT_BRAND, 16));
+console.log('wrote favicon.svg');
 
-// Standard icon: rounded square.
-const standard = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f766e"/>${bars}</svg>`;
-// Maskable icon: full-bleed background, artwork scaled into the 80% safe zone.
-const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f766e"/><g transform="translate(9.6 9.6) scale(0.7)">${bars}</g></svg>`;
-// Apple touch icon: iOS rounds corners itself, so fill the square.
-const apple = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f766e"/><g transform="translate(4 4) scale(0.875)">${bars}</g></svg>`;
-
-mkdirSync('public/icons', { recursive: true });
-const out = [
-  [standard, 192, 'icon-192.png'],
-  [standard, 512, 'icon-512.png'],
-  [maskable, 512, 'icon-maskable-512.png'],
-  [apple, 180, 'apple-touch-icon.png'],
-];
-for (const [svg, size, name] of out) {
-  await sharp(Buffer.from(svg), { density: 600 }).resize(size, size).png().toFile(`public/icons/${name}`);
-  console.log('wrote', name);
+const browser = await chromium.launch();
+const page = await browser.newPage({ deviceScaleFactor: 1 });
+for (const brand of Object.keys(BRANDS)) {
+  const dir = brand === DEFAULT_BRAND ? 'public/icons' : `public/icons/${brand}`;
+  mkdirSync(dir, { recursive: true });
+  const out = [
+    [markSvg(brand, 14), 192, 'icon-192.png'],
+    [markSvg(brand, 14), 512, 'icon-512.png'],
+    // Android crops maskable icons to a circle. The knot sits inside the safe zone;
+    // the spine and string are meant to run off the edges.
+    [markSquare(brand), 512, 'icon-maskable-512.png'],
+    [markSquare(brand), 180, 'apple-touch-icon.png'],
+  ];
+  for (const [art, size, name] of out) {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block}</style>${art.replace('<svg ', `<svg width="${size}" height="${size}" `)}`);
+    await page.locator('svg').screenshot({ path: `${dir}/${name}`, omitBackground: true });
+  }
+  if (brand !== DEFAULT_BRAND) writeFileSync(`${dir}/manifest.webmanifest`, JSON.stringify(manifestFor(brand), null, 2));
+  console.log('wrote icons for', brand);
 }
+await browser.close();

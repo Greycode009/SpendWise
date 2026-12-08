@@ -4,6 +4,7 @@ import { LIMITS, minorToInput, toMinor, todayISO } from '@spendwise/shared';
 import { usePeople } from '../hooks/useFinance.js';
 import { useData } from '../hooks/useData.jsx';
 import { useOnline } from '../hooks/useOnline.js';
+import { useSharing } from '../hooks/useSharing.jsx';
 import { useToast } from './Toast.jsx';
 import { AmountInput, DateField, TextField } from './fields.jsx';
 import { Avatar, Spinner } from './ui.jsx';
@@ -18,6 +19,7 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
   const toast = useToast();
   const online = useOnline();
   const people = usePeople();
+  const { links } = useSharing();
 
   const [amount, setAmount] = useState(initial ? minorToInput(initial.amount) : '');
   const [personId, setPersonId] = useState(initial?.personId ?? presetPersonId ?? null);
@@ -31,6 +33,8 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
 
   const showNewInput = adding || (people && people.length === 0);
   const lent = direction === 'lent';
+  // The person is linked to another SpendWise account, which sees each loan's note.
+  const sharedWith = !adding && personId && links.some((l) => l.personId === personId) ? people?.find((p) => p.id === personId)?.name.split(' ')[0] : null;
 
   const sortedPeople = useMemo(() => people || [], [people]);
 
@@ -156,7 +160,14 @@ export default function LoanForm({ direction, initial, presetPersonId, minAmount
 
       <DateField label={lent ? 'Date lent' : 'Date borrowed'} value={date} onChange={setDate} error={errors.date} />
       <DateField label="Due date (optional)" value={dueDate} onChange={setDueDate} allowEmpty min={date} error={errors.dueDate} />
-      <TextField label="Note" value={note} onChange={setNote} placeholder={lent ? 'For the bike repair' : 'Trip expenses'} maxLength={LIMITS.note} />
+      <TextField
+        label="Note"
+        value={note}
+        onChange={setNote}
+        placeholder={lent ? 'For the bike repair' : 'Trip expenses'}
+        maxLength={LIMITS.note}
+        hint={sharedWith ? `${sharedWith} sees this note too` : undefined}
+      />
 
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-page px-4 pt-4 pb-4 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-0">
         <button type="submit" className="btn btn-primary w-full" disabled={saving}>

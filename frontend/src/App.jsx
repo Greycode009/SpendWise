@@ -7,6 +7,7 @@ import Splash from './components/Splash.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { DataProvider } from './hooks/useData.jsx';
 import { SharingProvider } from './hooks/useSharing.jsx';
+import { useDateStyle } from './hooks/useDateStyle.js';
 import { useSession } from './hooks/useSession.js';
 import { Login, Register } from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -49,6 +50,7 @@ function GuestOnly({ children }) {
 
 function Root() {
   const { pathname } = useLocation();
+  useDateStyle(); // re-render every screen when the calendar setting changes
   return (
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<Splash />}>

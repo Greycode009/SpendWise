@@ -14,21 +14,13 @@ import { useOnline } from '../hooks/useOnline.js';
 import { getMeta, setMeta } from '../db/db.js';
 import { api, errorMessage } from '../services/api.js';
 import { session as sessionStore } from '../services/session.js';
+import { fetchRates } from '../services/rates.js';
 
-const RATE_API = 'https://open.er-api.com/v6/latest/';
-
-/** Today's rate from a free public source. Resolves to null when it cannot be fetched. */
+/** Today's rate from `from` to `to`. Resolves to null when it cannot be fetched. */
 async function fetchRate(from, to, signal) {
-  try {
-    const res = await fetch(RATE_API + from, { signal });
-    if (!res.ok) return null;
-    const body = await res.json();
-    const rate = body?.rates?.[to];
-    if (body?.result !== 'success' || !(rate > 0)) return null;
-    return { rate, updated: body.time_last_update_unix ? new Date(body.time_last_update_unix * 1000) : null };
-  } catch {
-    return null;
-  }
+  const r = await fetchRates(from, signal);
+  const rate = r?.rates?.[to];
+  return rate > 0 ? { rate, updated: r.updated } : null;
 }
 
 /** A rate shown with enough digits to matter: 0.00749 or 133.42. */

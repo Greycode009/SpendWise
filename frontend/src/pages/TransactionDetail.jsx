@@ -30,7 +30,7 @@ function EntryView({ tx, category }) {
         <p className="text-sm text-fg-2">{income ? 'Money in' : 'Money out'}</p>
       </div>
       <span className="mt-4 block">
-        <FitMoney value={income ? tx.amount : -tx.amount} max={40} signed={income} className={income ? 'text-income' : undefined} />
+        <FitMoney value={income ? tx.amount : -tx.amount} max={40} signed={income} className={income ? 'text-income' : 'text-expense'} />
       </span>
       <dl className="mt-6 space-y-3 border-t border-dashed border-line-strong pt-4 text-[15px]">
         {rows.map(([label, value]) => (

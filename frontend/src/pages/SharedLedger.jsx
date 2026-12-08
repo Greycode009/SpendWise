@@ -106,6 +106,7 @@ function SharedLoan({ loan, owner, onSettle, onCancel }) {
             {formatDate(loan.date)}
             {loan.dueDate && !settled && ` · due ${relativeDays(loan.dueDate)}`}
           </p>
+          {loan.note && <p className="mt-1 text-sm break-words text-fg-2">{loan.note}</p>}
         </div>
         {settled ? (
           <span className="stamp text-income">Settled</span>

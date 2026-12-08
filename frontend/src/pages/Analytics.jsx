@@ -32,7 +32,6 @@ export default function Analytics() {
         ...r,
         category: categories.get(r.categoryId),
         name: categories.get(r.categoryId)?.name ?? 'Uncategorized',
-        color: categories.get(r.categoryId)?.color ?? '#94a3b8',
       }));
     return {
       summary,
@@ -78,10 +77,10 @@ export default function Analytics() {
                 )
               }
             >
-              <FitMoney value={summary.periodExpense} max={24} />
+              <FitMoney value={summary.periodExpense} max={24} className="text-expense" />
             </Kpi>
             <Kpi label="Saved">
-              <FitMoney value={summary.periodNet} max={24} signed className={summary.periodNet < 0 ? 'text-danger' : undefined} />
+              <FitMoney value={summary.periodNet} max={24} signed className={summary.periodNet < 0 ? 'text-expense' : summary.periodNet > 0 ? 'text-income' : undefined} />
             </Kpi>
             <Kpi label="Savings rate" hint="Share of income not spent">
               <span className={cx('num', summary.savingsRate !== null && summary.savingsRate < 0 && 'text-danger')}>
@@ -97,7 +96,7 @@ export default function Analytics() {
                   <span className="size-2.5 rounded-full bg-income" aria-hidden="true" /> Income
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full bg-fg" aria-hidden="true" /> Spent
+                  <span className="size-2.5 rounded-full bg-expense" aria-hidden="true" /> Spent
                 </span>
               </div>
               <MonthlyBars rows={view.monthly} highlight={month} />

@@ -51,9 +51,9 @@ function Sidebar() {
             end={end}
             className={({ isActive }) =>
               cx(
-                'flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150 ease-out',
+                'relative flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150 ease-out',
                 isActive
-                  ? 'bg-card font-medium text-fg shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-line dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]'
+                  ? "bg-card font-medium text-fg shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-line before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-accent before:content-[''] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
                   : 'text-fg-2 hover:bg-raised hover:text-fg',
               )
             }
@@ -92,6 +92,7 @@ function BottomNav() {
             >
               {({ isActive }) => (
                 <>
+                  {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-accent" aria-hidden="true" />}
                   <span className="relative">
                     <item.icon className="size-[22px]" strokeWidth={isActive ? 1.75 : 1.5} aria-hidden="true" />
                     {item.to === '/people' && <NavCount floating />}

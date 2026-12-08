@@ -8,8 +8,9 @@
  *   4. The owner confirms it, which records a repayment in the owner's ledger
  *      (synced to the owner's devices like any other change), or declines it.
  *
- * The linked user never writes to the owner's ledger directly, and never sees
- * the owner's private notes or what the owner calls them.
+ * The linked user never writes to the owner's ledger directly. They see each
+ * loan's note (what it was for), but not the owner's note on the person, notes
+ * on repayments, or what the owner calls them.
  */
 import crypto from 'node:crypto';
 import { LIMITS, dateToISO, enrichLoans, isoToDate } from '@spendwise/shared';
@@ -144,6 +145,7 @@ export async function overview(userId) {
         status: l.status,
         date: l.date,
         dueDate: l.dueDate,
+        note: loans[i].note ?? null,
         repayments: loans[i].repayments.map((r) => ({ amount: Number(r.amount), date: dateToISO(r.date) })),
         requests: loans[i].settlements.map(publicRequest),
       })),

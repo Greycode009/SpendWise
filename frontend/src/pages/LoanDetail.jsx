@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { HandCoins, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { Stamp } from '../components/khata.jsx';
 import LockNote from '../components/LockNote.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { LoanStatusPill, SyncMark } from '../components/rows.jsx';
@@ -110,10 +111,11 @@ export default function LoanDetail() {
               {lent ? 'You lent' : 'You borrowed'} on {formatDate(loan.date)}
             </p>
           </div>
-          <LoanStatusPill status={loan.status} />
+          {!settled && <LoanStatusPill status={loan.status} />}
         </Link>
 
-        <div className="mt-6">
+        <div className="relative mt-6">
+          {settled && <Stamp className="absolute -top-1 right-0" />}
           <p className="text-sm text-fg-2">{settled ? 'Fully repaid' : lent ? 'Still to receive' : 'Still to pay'}</p>
           <span className="mt-2 block"><FitMoney value={settled ? loan.amount : loan.outstanding} max={40} className={settled ? 'text-fg-3' : lent ? 'text-lent' : 'text-borrowed'} /></span>
           <div className="mt-4 space-y-2">

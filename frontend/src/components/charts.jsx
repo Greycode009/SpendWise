@@ -21,7 +21,7 @@ function MoneyTooltip({ active, payload, label, labelPrefix = '' }) {
   );
 }
 
-/** Income vs expense per month. Income in green, spending in ink, the selected month at full strength. */
+/** Income vs expense per month. Income in green, spending in red, the selected month at full strength. */
 export function MonthlyBars({ rows, height = 280, highlight }) {
   const currency = useCurrency();
   const data = rows.map((r) => ({ month: r.month, income: fromMinor(r.income), expense: fromMinor(r.expense) }));
@@ -49,7 +49,7 @@ export function MonthlyBars({ rows, height = 280, highlight }) {
             </Bar>
             <Bar dataKey="expense" name="Spent" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
               {data.map((d) => (
-                <Cell key={d.month} fill="var(--sw-fg)" fillOpacity={!highlight || d.month === highlight ? 0.85 : 0.25} />
+                <Cell key={d.month} fill="var(--sw-expense)" fillOpacity={!highlight || d.month === highlight ? 1 : 0.35} />
               ))}
             </Bar>
           </BarChart>
@@ -76,7 +76,7 @@ export function DailyBars({ rows, height = 140 }) {
             <Tooltip content={<MoneyTooltip labelPrefix="Day " />} cursor={{ fill: 'var(--sw-line)' }} />
             <Bar dataKey="expense" name="Spent" radius={[2, 2, 0, 0]} isAnimationActive={false}>
               {data.map((d) => (
-                <Cell key={d.day} fill={d === peak ? 'var(--sw-accent)' : 'var(--sw-fg-3)'} fillOpacity={d === peak ? 1 : 0.4} />
+                <Cell key={d.day} fill="var(--sw-expense)" fillOpacity={d === peak ? 1 : 0.35} />
               ))}
             </Bar>
           </BarChart>

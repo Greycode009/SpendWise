@@ -19,7 +19,7 @@ function LedgerPreview() {
     { label: 'Bijay Thapa', meta: 'Borrowed · 2 Nov', amount: 'Rs 2,500', tone: 'text-fg-3', settled: true },
   ];
   return (
-    <div className="card w-full max-w-sm p-6 shadow-[0_8px_24px_rgb(0_0_0/0.06)]" aria-hidden="true">
+    <div className="card w-full max-w-sm p-6 text-fg shadow-[0_12px_32px_rgb(0_0_0/0.25)]" aria-hidden="true">
       <p className="text-sm text-fg-2">Balance</p>
       <p className="num mt-2 text-4xl font-medium">Rs 48,250</p>
       <div className="mt-6 divide-y divide-line border-t border-dashed border-line-strong">
@@ -47,23 +47,23 @@ function AuthShell({ title, subtitle, children, footer }) {
   }, [title]);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(480px,1fr)]">
-      <div className="hidden flex-col border-r border-line bg-sunken p-12 lg:flex">
-        <Logo />
-        <div className="my-auto grid gap-12">
+      <div className="bahi-cloth hidden flex-col py-12 pr-12 pl-16 lg:flex">
+        <Logo markClass="ring-1 ring-white/25" />
+        <div className="my-auto grid gap-12 pt-10">
           <div className="max-w-md">
-            <h2 className="text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">A pocket ledger for what you spend, earn, lend and borrow</h2>
-            <ul className="mt-6 space-y-3 text-fg-2">
+            <h2 className="font-display text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">A pocket ledger for what you spend, earn, lend and borrow</h2>
+            <ul className="mt-6 space-y-3 opacity-90">
               <li className="flex gap-3">
-                <CloudOff className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Works without internet, syncs when you are back online
+                <CloudOff className="mt-0.5 size-[18px] shrink-0 text-string" strokeWidth={1.5} aria-hidden="true" /> Works without internet, syncs when you are back online
               </li>
               <li className="flex gap-3">
-                <Users className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Tracks who owes you and whom you owe
+                <Users className="mt-0.5 size-[18px] shrink-0 text-string" strokeWidth={1.5} aria-hidden="true" /> Tracks who owes you and whom you owe
               </li>
               <li className="flex gap-3">
-                <Smartphone className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Installs on your phone like an app
+                <Smartphone className="mt-0.5 size-[18px] shrink-0 text-string" strokeWidth={1.5} aria-hidden="true" /> Installs on your phone like an app
               </li>
               <li className="flex gap-3">
-                <ShieldCheck className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Records stay private to your account
+                <ShieldCheck className="mt-0.5 size-[18px] shrink-0 text-string" strokeWidth={1.5} aria-hidden="true" /> Records stay private to your account
               </li>
             </ul>
           </div>
@@ -73,7 +73,7 @@ function AuthShell({ title, subtitle, children, footer }) {
       <main className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
           <Logo className="mb-12 lg:hidden" />
-          <h1 className="text-[28px] leading-tight font-medium">{title}</h1>
+          <h1 className="font-display text-[30px] leading-tight font-medium tracking-[-0.01em]">{title}</h1>
           <p className="mt-2 text-fg-2">{subtitle}</p>
           {!online && (
             <p className="mt-4 flex items-center gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn" role="status">
