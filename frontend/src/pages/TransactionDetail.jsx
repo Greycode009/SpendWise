@@ -91,7 +91,7 @@ export default function TransactionDetail() {
             {tx._status === 'failed' ? 'Sync failed, see Sync status' : 'Saved on this device, waiting to sync'}
           </Pill>
         )}
-        <LockNote left={lock.left} what="entry" />
+        <LockNote left={lock.left} window={lock.window} what={tx.type === 'income' ? 'income entry' : 'expense'} />
       </div>
       {lock.edit ? (
         <TransactionForm key={tx.id} type={tx.type} initial={tx} onDone={() => goBack(navigate, '/transactions')} submitLabel="Save changes" />

@@ -12,7 +12,7 @@
  *  3. Otherwise last-write-wins by clientUpdatedAt: an older edit arriving
  *     after a newer one is ignored ("stale").
  */
-import { CLOCK_SKEW_MS, EDIT_WINDOW_MS, isoToDate, repaidByLoan } from '@spendwise/shared';
+import { CLOCK_SKEW_MS, EDIT_WINDOW_MS, describeWindow, editWindow, isoToDate, repaidByLoan } from '@spendwise/shared';
 import {
   categorySchema,
   loanSchema,
@@ -58,14 +58,19 @@ const locked = (message) => new AppError(409, 'LOCKED', message);
  * user made it on their device within the window, so an edit made offline
  * just after saving still goes through when the phone reconnects later.
  */
-function withinEditWindow(record, changedAt) {
-  return changedAt.getTime() - record.createdAt.getTime() <= EDIT_WINDOW_MS + CLOCK_SKEW_MS;
+// The window comes from the stored record, so changing a locked income entry
+// into an expense does not reopen it.
+function withinEditWindow(entity, record, changedAt) {
+  return changedAt.getTime() - record.createdAt.getTime() <= editWindow(entity, record) + CLOCK_SKEW_MS;
 }
 
 const LOCK_MESSAGES = {
-  transactions: { edit: 'Entries can only be changed for 5 minutes after saving', delete: 'Entries can only be deleted for 5 minutes after saving' },
-  loans: { edit: 'Loans can only be changed for 5 minutes after saving', delete: 'Loans can only be deleted for 5 minutes after saving' },
-  repayments: { edit: 'Repayments can only be changed for 5 minutes after saving. You can still delete it.' },
+  transactions: {
+    edit: (r) => `${r.type === 'expense' ? 'Expenses' : 'Income entries'} can only be changed for ${describeWindow(editWindow('transactions', r))} after saving`,
+    delete: (r) => `${r.type === 'expense' ? 'Expenses' : 'Income entries'} can only be deleted for ${describeWindow(editWindow('transactions', r))} after saving`,
+  },
+  loans: { edit: () => 'Loans can only be changed for 5 minutes after saving', delete: () => 'Loans can only be deleted for 5 minutes after saving' },
+  repayments: { edit: () => 'Repayments can only be changed for 5 minutes after saving. You can still delete it.' },
 };
 
 const same = (a, b) => {
@@ -169,10 +174,10 @@ export async function upsertRecord(db, userId, entity, input, clientUpdatedAt = 
   }
 
   const values = { ...toDb(data), clientUpdatedAt };
-  if (existing && LOCK_MESSAGES[entity]?.edit && !withinEditWindow(existing, clientUpdatedAt)) {
+  if (existing && LOCK_MESSAGES[entity]?.edit && !withinEditWindow(entity, existing, clientUpdatedAt)) {
     // Re-sending the same values is harmless; only a real change is refused.
     if (!changesStored(existing, values)) return { status: 'applied', record: existing };
-    throw locked(LOCK_MESSAGES[entity].edit);
+    throw locked(LOCK_MESSAGES[entity].edit(existing));
   }
 
   const refs = await checkReferences(db, userId, cfg, data);
@@ -211,8 +216,8 @@ export async function deleteRecord(db, userId, entity, id, clientUpdatedAt = new
   if (existing.userId !== userId) throw notFound(`${cfg.label} not found`);
   if (existing.deletedAt) return { status: 'applied', record: existing };
 
-  if (LOCK_MESSAGES[entity]?.delete && !withinEditWindow(existing, clientUpdatedAt)) {
-    throw locked(LOCK_MESSAGES[entity].delete);
+  if (LOCK_MESSAGES[entity]?.delete && !withinEditWindow(entity, existing, clientUpdatedAt)) {
+    throw locked(LOCK_MESSAGES[entity].delete(existing));
   }
   if (entity === 'people') {
     // Deleting a person would delete their loans, so it waits until no loan of theirs is locked.
