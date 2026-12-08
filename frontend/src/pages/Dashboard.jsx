@@ -1,31 +1,69 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Minus, Plus, Settings, Wallet, CalendarClock } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Bell, ChevronRight, Minus, Plus, Settings, Wallet, CalendarClock } from 'lucide-react';
 import { addDays, categoryBreakdown, computeSummary, currentMonthKey, enrichLoans, todayISO } from '@spendwise/shared';
 import PageHeader from '../components/PageHeader.jsx';
-import Donut from '../components/Donut.jsx';
+import { ShareBar, ShareList } from '../components/ShareBar.jsx';
 import { LoanRow, TransactionRow } from '../components/rows.jsx';
-import { EmptyState, Money, Section } from '../components/ui.jsx';
+import { EmptyState, FitMoney, Money, Section, Skeleton } from '../components/ui.jsx';
 import { useCategoryMap, useFinancials } from '../hooks/useFinance.js';
-import { useSession } from '../hooks/useSession.js';
+import { useSharing } from '../hooks/useSharing.jsx';
 import { cx, monthLabel } from '../utils/format.js';
 
 const QUICK = [
-  { type: 'expense', label: 'Expense', icon: Minus, cls: 'text-expense bg-rose-50 dark:bg-rose-500/10' },
-  { type: 'income', label: 'Income', icon: Plus, cls: 'text-income bg-emerald-50 dark:bg-emerald-500/10' },
-  { type: 'lent', label: 'Lent', icon: ArrowUpRight, cls: 'text-lent bg-amber-50 dark:bg-amber-500/10' },
-  { type: 'borrowed', label: 'Borrowed', icon: ArrowDownLeft, cls: 'text-borrowed bg-violet-50 dark:bg-violet-500/10' },
+  { type: 'expense', label: 'Expense', icon: Minus },
+  { type: 'income', label: 'Income', icon: Plus },
+  { type: 'lent', label: 'Lent', icon: ArrowUpRight },
+  { type: 'borrowed', label: 'Borrowed', icon: ArrowDownLeft },
 ];
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+function SeeAll({ to, children, label }) {
+  return (
+    <Link to={to} className="-mr-2 flex h-8 items-center gap-1 rounded-lg px-2 text-sm text-fg-2 transition-colors duration-150 ease-out hover:bg-raised hover:text-fg" aria-label={label}>
+      {children} <ChevronRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
+    </Link>
+  );
+}
+
+/** Money in against money out this month, as two ruled bars on the same scale. */
+function MonthLedger({ income, expense, month }) {
+  const max = Math.max(income, expense, 1);
+  const kept = income > 0 ? (income - expense) / income : null;
+  const rows = [
+    { label: 'Money in', value: income, bar: 'bg-income' },
+    { label: 'Money out', value: expense, bar: 'bg-fg' },
+  ];
+  return (
+    <div className="mt-6 border-t border-dashed border-line-strong pt-4">
+      <p className="text-sm text-fg-2">{monthLabel(month, 'long').split(' ')[0]} so far</p>
+      <dl className="mt-3 space-y-3">
+        {rows.map((r) => (
+          <div key={r.label} className="grid grid-cols-[88px_1fr_auto] items-center gap-3">
+            <dt className="text-sm text-fg-2">{r.label}</dt>
+            <dd className="h-2 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+              <div className={cx('h-full origin-left rounded-full transition-transform duration-500 ease-out', r.bar)} style={{ transform: `scaleX(${r.value / max})` }} />
+            </dd>
+            <dd>
+              <Money value={r.value} className="text-[15px]" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-sm text-fg-3">
+        {kept === null
+          ? 'No income recorded this month yet'
+          : kept >= 0
+            ? `You kept ${Math.round(kept * 100)}% of what came in`
+            : `You spent ${Math.round(-kept * 100)}% more than came in`}
+      </p>
+    </div>
+  );
 }
 
 export default function Dashboard() {
-  const user = useSession()?.user;
   const data = useFinancials();
   const categories = useCategoryMap();
+  const sharing = useSharing();
   const month = currentMonthKey();
 
   const view = useMemo(() => {
@@ -50,139 +88,122 @@ export default function Dashboard() {
     return { summary, breakdown, recent, dueSoon, people, empty: !data.transactions.length && !data.loans.length };
   }, [data, categories, month]);
 
-  const firstName = user?.name?.split(' ')[0];
-
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
-        title={`${greeting()}${firstName ? `, ${firstName}` : ''}`}
+        title={monthLabel(month)}
         subtitle={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
         actions={
-          <Link to="/settings" className="btn-ghost btn size-10 p-0 lg:hidden" aria-label="Settings">
-            <Settings className="size-5" />
+          <Link to="/settings" className="btn btn-ghost btn-icon lg:hidden" aria-label="Settings">
+            <Settings className="size-5" strokeWidth={1.5} />
           </Link>
         }
       />
 
       {!view ? (
-        <div className="h-48 animate-pulse rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-16" />
+        </div>
       ) : (
-        <>
+        <div className="animate-rise space-y-8">
+          {sharing.attention > 0 && (
+            <Link to="/people" className="card row-link flex items-center gap-3 border-accent/40 px-4 py-3">
+              <Bell className="size-[18px] shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-[15px]">
+                {[
+                  sharing.incoming.length && `${sharing.incoming.length} ${sharing.incoming.length === 1 ? 'payment' : 'payments'} to confirm`,
+                  sharing.invites.length && `${sharing.invites.length} ${sharing.invites.length === 1 ? 'invite' : 'invites'} to answer`,
+                ]
+                  .filter(Boolean)
+                  .join(' and ')}
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" />
+            </Link>
+          )}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Balance */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-5 text-white shadow-(--shadow-float) lg:col-span-2">
-              <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/10 blur-2xl" />
-              <p className="flex items-center gap-2 text-sm font-medium text-brand-100">
-                <Wallet className="size-4" /> Balance
+            <section className="card p-6 lg:col-span-2" aria-label="Balance">
+              <p className="flex items-center gap-2 text-sm text-fg-2">
+                <Wallet className="size-4 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Balance
               </p>
-              <p className="mt-1 text-4xl font-bold tracking-tight" data-testid="balance">
-                <Money value={view.summary.balance} />
+              <p className="mt-2" data-testid="balance">
+                <FitMoney value={view.summary.balance} max={48} className="font-medium" />
               </p>
-              <p className="mt-1 text-xs text-brand-100/90">
-                Net worth incl. money owed: <Money value={view.summary.netWorth} className="font-semibold text-white" />
+              <p className="mt-3 flex flex-wrap gap-x-2 text-sm text-fg-2">
+                Net worth with money owed <Money value={view.summary.netWorth} className="text-fg" />
               </p>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-                  <p className="text-[11px] font-medium tracking-wide text-brand-100 uppercase">Income · {monthLabel(month, 'short')}</p>
-                  <p className="mt-0.5 text-lg font-semibold">
-                    <Money value={view.summary.periodIncome} />
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-                  <p className="text-[11px] font-medium tracking-wide text-brand-100 uppercase">Spent · {monthLabel(month, 'short')}</p>
-                  <p className="mt-0.5 text-lg font-semibold">
-                    <Money value={view.summary.periodExpense} />
-                  </p>
-                </div>
-              </div>
-            </div>
+              <MonthLedger income={view.summary.periodIncome} expense={view.summary.periodExpense} month={month} />
+            </section>
 
-            {/* Loans */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <Link to="/people" className="card flex flex-col justify-between p-4 transition hover:ring-1 hover:ring-amber-300">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <ArrowUpRight className="size-4 text-lent" /> Owed to you
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+              <Link to="/people" className="card row-link flex flex-col justify-between p-5">
+                <p className="flex items-center gap-2 text-sm text-fg-2">
+                  <ArrowUpRight className="size-4 text-lent" strokeWidth={1.5} aria-hidden="true" /> Owed to you
                 </p>
-                <p className="mt-2 text-xl font-bold text-lent">
-                  <Money value={view.summary.owedToMe} />
-                </p>
+                <span className="mt-3 block">
+                  <FitMoney value={view.summary.owedToMe} max={28} className="text-lent" />
+                </span>
               </Link>
-              <Link to="/people" className="card flex flex-col justify-between p-4 transition hover:ring-1 hover:ring-violet-300">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <ArrowDownLeft className="size-4 text-borrowed" /> You owe
+              <Link to="/people" className="card row-link flex flex-col justify-between p-5">
+                <p className="flex items-center gap-2 text-sm text-fg-2">
+                  <ArrowDownLeft className="size-4 text-borrowed" strokeWidth={1.5} aria-hidden="true" /> You owe
                 </p>
-                <p className="mt-2 text-xl font-bold text-borrowed">
-                  <Money value={view.summary.iOwe} />
-                </p>
+                <span className="mt-3 block">
+                  <FitMoney value={view.summary.iOwe} max={28} className="text-borrowed" />
+                </span>
               </Link>
             </div>
           </div>
 
-          {/* Quick add */}
-          <div className="grid grid-cols-4 gap-2">
-            {QUICK.map(({ type, label, icon: Icon, cls }) => (
-              <Link key={type} to={`/add?type=${type}`} className="card flex flex-col items-center gap-1.5 py-3 text-xs font-semibold transition active:scale-95">
-                <span className={cx('grid size-10 place-items-center rounded-2xl', cls)}>
-                  <Icon className="size-5" strokeWidth={2.5} />
-                </span>
+          <nav className="grid grid-cols-4 gap-2" aria-label="Add">
+            {QUICK.map(({ type, label, icon: Icon }) => (
+              <Link
+                key={type}
+                to={`/add?type=${type}`}
+                className="card row-link flex h-20 flex-col items-center justify-center gap-2 text-sm text-fg-2 transition-transform active:scale-[0.98]"
+                aria-label={`Add ${label.toLowerCase()}`}
+              >
+                <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
                 {label}
               </Link>
             ))}
-          </div>
+          </nav>
 
           {view.empty ? (
             <EmptyState
               icon={Wallet}
-              title="Let's add your first entry"
-              text="Track what you spend and earn, and money you lend or borrow. It works even without internet."
+              title="Add your first entry"
+              text="Record what you spend and earn, and money you lend or borrow. Works without internet."
               action={
-                <Link to="/add" className="btn-primary btn">
-                  <Plus className="size-4" /> Add entry
+                <Link to="/add" className="btn btn-primary">
+                  <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" /> Add entry
                 </Link>
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <Section
-                title={`Spending in ${monthLabel(month, 'long').split(' ')[0]}`}
-                action={
-                  <Link to="/analytics" className="flex items-center text-xs font-semibold text-brand-700 dark:text-brand-300">
-                    Insights <ChevronRight className="size-4" />
-                  </Link>
-                }
-              >
-                <div className="card flex items-center gap-5 p-4">
-                  <Donut rows={view.breakdown} size={128}>
-                    <div>
-                      <p className="text-[10px] font-semibold text-slate-500 uppercase">Spent</p>
-                      <p className="text-sm font-bold">
-                        <Money value={view.summary.periodExpense} compact />
-                      </p>
-                    </div>
-                  </Donut>
-                  <ul className="min-w-0 flex-1 space-y-2.5">
-                    {view.breakdown.length === 0 && <li className="text-sm text-slate-500">No spending yet this month.</li>}
-                    {view.breakdown.slice(0, 4).map((r) => (
-                      <li key={r.categoryId ?? 'none'} className="flex items-center gap-2 text-sm">
-                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
-                        <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                        <span className="text-xs text-slate-500">{Math.round(r.share * 100)}%</span>
-                      </li>
-                    ))}
-                  </ul>
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+              <Section title={`Spending in ${monthLabel(month, 'long').split(' ')[0]}`} action={<SeeAll to="/analytics">Insights</SeeAll>}>
+                <div className="card p-5">
+                  {view.breakdown.length === 0 ? (
+                    <p className="text-sm text-fg-2">No spending yet this month</p>
+                  ) : (
+                    <>
+                      <div className="mb-1 flex items-baseline justify-between">
+                        <span className="text-sm text-fg-2">Spent</span>
+                        <Money value={view.summary.periodExpense} className="text-lg" />
+                      </div>
+                      <div className="mb-5">
+                        <ShareBar rows={view.breakdown} />
+                      </div>
+                      <ShareList rows={view.breakdown} limit={4} />
+                    </>
+                  )}
                 </div>
               </Section>
 
-              <Section
-                title="Recent activity"
-                action={
-                  <Link to="/transactions" className="flex items-center text-xs font-semibold text-brand-700 dark:text-brand-300">
-                    See all <ChevronRight className="size-4" />
-                  </Link>
-                }
-              >
-                <div className="card divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-                  {view.recent.length === 0 && <p className="p-4 text-sm text-slate-500">No income or expenses yet.</p>}
+              <Section title="Recent activity" action={<SeeAll to="/transactions">See all</SeeAll>}>
+                <div className="list">
+                  {view.recent.length === 0 && <p className="p-4 text-sm text-fg-2">No income or expenses yet</p>}
                   {view.recent.map((tx) => (
                     <TransactionRow key={tx.id} tx={tx} category={categories.get(tx.categoryId)} showDate />
                   ))}
@@ -191,19 +212,19 @@ export default function Dashboard() {
 
               {view.dueSoon.length > 0 && (
                 <Section title="Due soon" className="lg:col-span-2">
-                  <div className="card divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+                  <div className="list">
                     {view.dueSoon.map((loan) => (
                       <LoanRow key={loan.id} loan={loan} person={view.people.get(loan.personId)} />
                     ))}
                   </div>
-                  <p className="flex items-center gap-1.5 px-1 text-xs text-slate-500 dark:text-slate-400">
-                    <CalendarClock className="size-3.5" /> Loans that are overdue or due within 7 days.
+                  <p className="mt-2 flex items-center gap-2 text-sm text-fg-3">
+                    <CalendarClock className="size-4" strokeWidth={1.5} aria-hidden="true" /> Overdue or due within 7 days
                   </p>
                 </Section>
               )}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

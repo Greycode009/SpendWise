@@ -11,10 +11,11 @@
  * Env: BASE_URL (default http://localhost:4000), HEADED=1 to watch it run.
  */
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium, devices } from 'playwright';
 
 const BASE = process.env.BASE_URL || 'http://localhost:4000';
-const OUT = new URL('./output/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('./output/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 
 const email = `e2e-${Date.now()}@spendwise.test`;
@@ -59,9 +60,9 @@ try {
   await page.getByRole('link', { name: 'Create an account' }).click();
   await page.getByLabel('Your name').fill('Dipesh');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await page.getByText(/Good (morning|afternoon|evening), Dipesh/).waitFor();
+  await page.getByTestId('balance').waitFor();
   log('Registered a new account and landed on the dashboard');
   await waitForSyncState(page, 'synced');
   log('Initial sync completed (default categories downloaded)');
@@ -80,7 +81,7 @@ try {
   await page.getByRole('navigation').getByRole('link', { name: 'Add entry' }).click();
   await page.getByLabel('Amount').fill('1,250.50');
   await page.getByRole('button', { name: /Food & Dining/ }).click();
-  await page.getByLabel('Description').fill('Momo with friends');
+  await page.getByLabel('Description', { exact: true }).fill('Momo with friends');
   await page.screenshot({ path: `${OUT}mobile-add.png` });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('Momo with friends').first().waitFor();
@@ -88,8 +89,8 @@ try {
   log('Added an expense online — it synced');
 
   await page.getByRole('navigation').getByRole('link', { name: 'Add entry' }).click();
-  await page.getByRole('tab', { name: 'Income' }).click();
-  await page.getByPlaceholder('e.g. September salary').waitFor(); // income form mounted
+  await page.getByRole('radio', { name: 'Income' }).click();
+  await page.getByPlaceholder('September salary').waitFor(); // income form mounted
   await page.getByLabel('Amount').fill('85000');
   await page.getByRole('button', { name: /Salary/ }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -100,19 +101,19 @@ try {
   // ------------------------------------------------------------------ offline
   await phone.setOffline(true);
   await page.reload(); // app shell must come from the service worker cache
-  await page.getByText(/You're offline/).waitFor();
+  await page.getByText(/^Offline\. New entries/).waitFor();
   await page.getByText('Momo with friends').first().waitFor();
   log('Went OFFLINE and reloaded — app shell served by the service worker, data read from IndexedDB');
 
   await page.getByRole('navigation').getByRole('link', { name: 'Add entry' }).click();
   await page.getByLabel('Amount').fill('60');
-  await page.getByLabel('Description').fill('Milk tea');
+  await page.getByLabel('Description', { exact: true }).fill('Milk tea');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText(/Saved on this device/).waitFor();
   log('Added an expense while offline ("Saved on this device")');
 
   await page.getByRole('navigation').getByRole('link', { name: 'Add entry' }).click();
-  await page.getByRole('tab', { name: 'Lent' }).click();
+  await page.getByRole('radio', { name: 'Lent' }).click();
   await page.getByLabel('Amount lent').waitFor();
   await page.getByLabel('Amount lent').fill('5000');
   await page.getByLabel("New person's name").fill('Aarav Sharma');
@@ -179,7 +180,7 @@ try {
   dpage.on('pageerror', (e) => errors.push(e.message));
   await dpage.goto(`${BASE}/login`);
   await dpage.getByLabel('Email').fill(email);
-  await dpage.getByLabel('Password').fill(password);
+  await dpage.getByLabel('Password', { exact: true }).fill(password);
   await dpage.getByRole('button', { name: 'Sign in' }).click();
   await dpage.getByTestId('balance').waitFor();
   await dpage.getByText('Momo with friends').first().waitFor();
@@ -193,13 +194,19 @@ try {
   // Multi-device: an edit on desktop appears on the phone after sync.
   await dpage.goto(`${BASE}/transactions`);
   await dpage.getByText('Milk tea').click();
-  await dpage.getByLabel('Description').fill('Milk tea (edited on laptop)');
+  await dpage.getByRole('heading', { name: 'Edit expense' }).waitFor();
+  await dpage.getByLabel('Description', { exact: true }).fill('Milk tea (edited on laptop)');
   await dpage.getByRole('button', { name: 'Save changes' }).click();
   // Wait until the laptop's change has reached the server…
   for (let i = 0; i < 40; i++) {
     const list = await api('/transactions?q=laptop', { token: auth.accessToken });
     if (list.body.data?.length) break;
     await new Promise((r) => setTimeout(r, 250));
+  }
+  const onServer = await api('/transactions?q=laptop', { token: auth.accessToken });
+  if (!onServer.body.data?.length) {
+    current = dpage;
+    throw new Error('the laptop edit never reached the server');
   }
   // …then the phone picks it up on its next sync (app reopened).
   await page.reload();
@@ -208,8 +215,10 @@ try {
 
   // Settings: currency change syncs to the account; custom category; logout wipes local data.
   await dpage.goto(`${BASE}/settings`);
-  await dpage.getByRole('combobox').selectOption('USD');
-  await dpage.getByText('Currency updated').waitFor();
+  await dpage.getByRole('button', { name: /^Currency/ }).click();
+  await dpage.getByRole('dialog').getByRole('combobox').selectOption('USD');
+  await dpage.getByRole('dialog').getByRole('button', { name: 'Change currency' }).click();
+  await dpage.getByText('Currency changed to USD').waitFor();
   for (let i = 0; i < 40; i++) {
     const me = await api('/auth/me', { token: auth.accessToken });
     if (me.body.user.currency === 'USD') break;
@@ -223,7 +232,7 @@ try {
   await dpage.goto(`${BASE}/settings/categories`);
   await dpage.getByRole('button', { name: 'New' }).click();
   await dpage.getByLabel('Name').fill('Pets');
-  await dpage.getByRole('button', { name: 'Icon 🐶' }).click();
+  await dpage.getByRole('button', { name: 'Pets', exact: true }).click();
   await dpage.getByRole('button', { name: 'Add category' }).click();
   await dpage.getByText('Pets').waitFor();
   for (let i = 0; i < 40; i++) {
@@ -236,7 +245,7 @@ try {
 
   await dpage.goto(`${BASE}/settings`);
   await dpage.getByRole('button', { name: 'Log out' }).click();
-  await dpage.getByRole('dialog').getByRole('button', { name: 'Log out' }).click();
+  await dpage.getByRole('dialog').getByRole('button', { name: /^Log out/ }).click();
   await dpage.waitForURL('**/login');
   const dbs = await dpage.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
   assert(!dbs.some((n) => n?.startsWith('spendwise-')), `local database removed on logout (found ${dbs})`);
@@ -246,7 +255,7 @@ try {
   const lpage = await light.newPage();
   await lpage.goto(`${BASE}/login`);
   await lpage.getByLabel('Email').fill(email);
-  await lpage.getByLabel('Password').fill(password);
+  await lpage.getByLabel('Password', { exact: true }).fill(password);
   await lpage.getByRole('button', { name: 'Sign in' }).click();
   await lpage.getByText('Momo with friends').first().waitFor();
   await lpage.waitForTimeout(400);

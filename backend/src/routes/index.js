@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as authCtl from '../controllers/auth.controller.js';
 import * as syncCtl from '../controllers/sync.controller.js';
 import * as dashCtl from '../controllers/dashboard.controller.js';
+import * as shareCtl from '../controllers/sharing.controller.js';
 import { categories, loans, people, repayments, transactions } from '../controllers/records.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimit.js';
@@ -9,6 +10,9 @@ import { validate } from '../middleware/validate.js';
 import { notFound } from '../utils/errors.js';
 import { isUuid } from '../utils/ids.js';
 import {
+  convertCurrencySchema,
+  inviteSchema,
+  settlementSchema,
   loginSchema,
   monthQuerySchema,
   refreshSchema,
@@ -33,6 +37,7 @@ router.post('/auth/refresh', validate(refreshSchema), authCtl.refresh);
 router.post('/auth/logout', authCtl.logout);
 router.get('/auth/me', requireAuth, authCtl.me);
 router.patch('/auth/me', requireAuth, validate(updateProfileSchema), authCtl.updateMe);
+router.post('/auth/me/convert-currency', requireAuth, validate(convertCurrencySchema), authCtl.convertCurrency);
 
 // Everything below requires a valid access token.
 router.use(requireAuth);
@@ -56,6 +61,16 @@ router.post('/loans/:id/repayments', repayments.createForLoan);
 router.get('/repayments/:id', repayments.get);
 router.patch('/repayments/:id', repayments.update);
 router.delete('/repayments/:id', repayments.remove);
+
+// ---------------------------------------------------------------- sharing
+router.get('/sharing', shareCtl.overview);
+router.post('/sharing/links', validate(inviteSchema), shareCtl.invite);
+router.post('/sharing/links/:id/accept', shareCtl.accept);
+router.delete('/sharing/links/:id', shareCtl.removeLink);
+router.post('/sharing/requests', validate(settlementSchema), shareCtl.createRequest);
+router.post('/sharing/requests/:id/confirm', shareCtl.confirm);
+router.post('/sharing/requests/:id/decline', shareCtl.decline);
+router.delete('/sharing/requests/:id', shareCtl.cancel);
 
 // ---------------------------------------------------------------- dashboard
 router.get('/dashboard/summary', validate(monthQuerySchema, 'query'), dashCtl.summary);

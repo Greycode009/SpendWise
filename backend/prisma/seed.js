@@ -1,8 +1,11 @@
 /**
- * Creates a demo account with three months of realistic sample data.
- *   npm run db:seed
+ * Creates a demo account with three months of realistic sample data, plus a
+ * second account for trying "settle from another account".
+ *   npm run db:seed                 reset both accounts
+ *   npm run db:seed -- --friend     (re)create only the friend account
  * Login: demo@spendwise.app / demo1234
- * Running it again resets the demo account.
+ * Friend: aarav@spendwise.app / demo1234 (Aarav, who owes the demo user money).
+ * A full reset links the demo user's "Aarav Sharma" to the friend account.
  */
 import crypto from 'node:crypto';
 import { addDays, todayISO } from '@spendwise/shared';
@@ -12,8 +15,20 @@ import { upsertRecord } from '../src/services/records.service.js';
 
 const EMAIL = 'demo@spendwise.app';
 const PASSWORD = 'demo1234';
+const FRIEND_EMAIL = 'aarav@spendwise.app';
+
+async function seedFriend() {
+  await prisma.user.deleteMany({ where: { email: FRIEND_EMAIL } });
+  const { user } = await register({ name: 'Aarav Sharma', email: FRIEND_EMAIL, password: PASSWORD, currency: 'NPR' });
+  console.log(`Friend account ready → ${FRIEND_EMAIL} / ${PASSWORD}`);
+  return user;
+}
 
 async function main() {
+  if (process.argv.includes('--friend')) {
+    await seedFriend();
+    return;
+  }
   await prisma.user.deleteMany({ where: { email: EMAIL } });
   const { user } = await register({ name: 'Demo User', email: EMAIL, password: PASSWORD, currency: 'NPR' });
   const userId = user.id;
@@ -67,6 +82,11 @@ async function main() {
   await save('loans', { personId: people['Sita Karki'], direction: 'lent', amount: rs(800), date: addDays(today, -50) }).then(({ record }) =>
     save('repayments', { loanId: record.id, amount: rs(800), date: addDays(today, -30) }),
   );
+
+  const friend = await seedFriend();
+  await prisma.personLink.create({
+    data: { ownerId: userId, personId: people['Aarav Sharma'], email: FRIEND_EMAIL, inviteeId: friend.id, status: 'accepted' },
+  });
 
   console.log(`Demo account ready → ${EMAIL} / ${PASSWORD}`);
 }

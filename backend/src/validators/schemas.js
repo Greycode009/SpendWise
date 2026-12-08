@@ -57,6 +57,12 @@ export const updateProfileSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
+/** 1 unit of the old currency = `rate` units of the new one. */
+export const convertCurrencySchema = z.object({
+  currency: z.enum(CURRENCY_CODES),
+  rate: z.number({ message: 'must be a number' }).positive('must be greater than zero').finite().max(1_000_000),
+});
+
 // ------------------------------------------------------------ entities
 // These describe the FULL record. PATCH requests merge the change into the
 // existing record first, then validate the result with the same schema.
@@ -111,6 +117,20 @@ export const loanSchema = z
 
 export const repaymentSchema = z.object({
   id: uuid,
+  loanId: uuid,
+  amount,
+  date: isoDate,
+  note: optionalText(LIMITS.note),
+});
+
+// ------------------------------------------------------------ sharing
+
+export const inviteSchema = z.object({
+  personId: uuid,
+  email: z.email({ message: 'must be a valid email' }).trim().toLowerCase().max(254),
+});
+
+export const settlementSchema = z.object({
   loanId: uuid,
   amount,
   date: isoDate,

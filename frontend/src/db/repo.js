@@ -98,3 +98,4 @@ export async function deleteRecord(db, entity, id) {
     await enqueue(db, { entity, action: 'delete', recordId: id, clientUpdatedAt: now });
   });
 }
+

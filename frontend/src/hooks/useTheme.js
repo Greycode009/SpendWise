@@ -17,7 +17,7 @@ let theme = typeof window !== 'undefined' ? read() : 'system';
 function apply() {
   const dark = theme === 'dark' || (theme === 'system' && media?.matches);
   document.documentElement.classList.toggle('dark', Boolean(dark));
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#0b1120' : '#0f766e'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#131313' : '#f6f6f4'));
 }
 
 if (typeof window !== 'undefined') {

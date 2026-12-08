@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import SyncBadge from './SyncBadge.jsx';
@@ -10,21 +11,25 @@ import { goBack } from '../utils/nav.js';
  */
 export default function PageHeader({ title, subtitle, back, actions, className }) {
   const navigate = useNavigate();
+  // Each screen names the browser tab, which screen readers also announce.
+  useEffect(() => {
+    if (typeof title === 'string') document.title = `${title} · SpendWise`;
+  }, [title]);
   return (
-    <header className={cx('mb-5 flex items-center gap-3', className)}>
+    <header className={cx('mb-6 flex min-h-12 items-center gap-3', className)}>
       {back && (
         <button
           type="button"
           onClick={() => goBack(navigate, typeof back === 'string' ? back : '/')}
-          className="btn-ghost btn -ml-2 size-10 shrink-0 p-0"
+          className="btn btn-ghost btn-icon -ml-2 shrink-0"
           aria-label="Go back"
         >
-          <ArrowLeft className="size-5" />
+          <ArrowLeft className="size-5" strokeWidth={1.5} />
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="text-[22px] leading-tight font-bold tracking-tight text-balance sm:text-2xl">{title}</h1>
-        {subtitle && <p className="truncate text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+        <h1 className="truncate text-2xl leading-tight font-medium sm:text-[28px]">{title}</h1>
+        {subtitle && <p className="mt-1 truncate text-sm text-fg-2">{subtitle}</p>}
       </div>
       {actions}
       {/* Detail screens (with a back arrow) skip the badge to leave room for the title and actions. */}

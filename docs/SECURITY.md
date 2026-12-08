@@ -24,7 +24,7 @@ How each requirement from the project plan is implemented.
   two concurrent refreshes can't both succeed), revoked on logout, pruned daily.
 - The PWA keeps tokens in `localStorage` so it can open offline. Because of
   that, the page ships a strict Content-Security-Policy (`script-src 'self'`,
-  no inline scripts, `connect-src 'self'`, `object-src 'none'`,
+  no inline scripts, `connect-src 'self' https://open.er-api.com` (exchange rates, only when the user converts their currency), `object-src 'none'`,
   `frame-ancestors 'self'`) to make XSS token theft much harder.
 
 ## Other hardening

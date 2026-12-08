@@ -5,11 +5,12 @@
  * Output: docs/screenshots/*.png and frontend/public/screenshots/* (install sheet).
  */
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium, devices } from 'playwright';
 
 const BASE = process.env.BASE_URL || 'http://localhost:4000';
-const DOCS = new URL('../docs/screenshots/', import.meta.url).pathname;
-const PUB = new URL('../frontend/public/screenshots/', import.meta.url).pathname;
+const DOCS = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
+const PUB = fileURLToPath(new URL('../frontend/public/screenshots/', import.meta.url));
 mkdirSync(DOCS, { recursive: true });
 mkdirSync(PUB, { recursive: true });
 
@@ -18,7 +19,7 @@ const browser = await chromium.launch();
 async function signIn(page) {
   await page.goto(`${BASE}/login`);
   await page.getByLabel('Email').fill('demo@spendwise.app');
-  await page.getByLabel('Password').fill('demo1234');
+  await page.getByLabel('Password', { exact: true }).fill('demo1234');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByTestId('balance').waitFor();
   await page.locator('[data-sync-state="synced"]').first().waitFor({ state: 'attached' });

@@ -45,6 +45,11 @@ model User {
   loans         Loan[]
   repayments    Repayment[]
   syncOps       SyncOperation[]
+
+  ownedLinks       PersonLink[]        @relation("LinkOwner")
+  receivedLinks    PersonLink[]        @relation("LinkInvitee")
+  sentRequests     SettlementRequest[] @relation("RequestFrom")
+  receivedRequests SettlementRequest[] @relation("RequestTo")
 }
 
 model RefreshToken {
@@ -113,8 +118,9 @@ model Person {
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   loans Loan[]
+  link  PersonLink?
 
   @@index([userId, updatedAt])
 }
@@ -133,9 +139,10 @@ model Loan {
   updatedAt       DateTime      @updatedAt
   deletedAt       DateTime?
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  person     Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
-  repayments Repayment[]
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person      Person              @relation(fields: [personId], references: [id], onDelete: Cascade)
+  repayments  Repayment[]
+  settlements SettlementRequest[]
 
   @@index([userId, updatedAt])
   @@index([personId])
@@ -177,4 +184,66 @@ model SyncOperation {
 
   @@id([userId, opId])
   @@index([processedAt])
+}
+
+// ---------------------------------------------------------------- sharing
+//
+// A person in one user's ledger can be linked to another SpendWise account.
+// Once the other user accepts, they can see the loans with them (read-only)
+// and send settlement requests, which the owner confirms or declines.
+
+enum LinkStatus {
+  pending
+  accepted
+}
+
+enum SettlementStatus {
+  pending
+  accepted
+  declined
+  cancelled
+}
+
+model PersonLink {
+  id        String     @id @default(uuid()) @db.Uuid
+  ownerId   String     @db.Uuid // whose ledger the person is in
+  personId  String     @unique @db.Uuid
+  email     String // invited address, lower case
+  inviteeId String?    @db.Uuid // set when the invite is accepted
+  status    LinkStatus @default(pending)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  owner    User                @relation("LinkOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  invitee  User?               @relation("LinkInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  person   Person              @relation(fields: [personId], references: [id], onDelete: Cascade)
+  requests SettlementRequest[]
+
+  @@index([email, status])
+  @@index([inviteeId])
+  @@index([ownerId])
+}
+
+model SettlementRequest {
+  id          String           @id @default(uuid()) @db.Uuid
+  linkId      String           @db.Uuid
+  loanId      String           @db.Uuid
+  fromUserId  String           @db.Uuid // the linked user who says money changed hands
+  toUserId    String           @db.Uuid // the loan owner, who confirms
+  amount      BigInt // minor units, in the owner's currency
+  date        DateTime         @db.Date
+  note        String?
+  status      SettlementStatus @default(pending)
+  repaymentId String?          @db.Uuid // the repayment created on confirm
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  link     PersonLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  loan     Loan       @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  fromUser User       @relation("RequestFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User       @relation("RequestTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([toUserId, status])
+  @@index([fromUserId, status])
+  @@index([loanId])
 }

@@ -281,9 +281,22 @@ export class SyncEngine {
   async syncProfile() {
     const patch = await getMeta(this.db, 'profilePatch');
     if (!patch) return;
-    const { data } = await this.client.patch('/auth/me', patch);
-    await setMeta(this.db, 'profilePatch', null);
-    this.onProfile(data.user);
+    try {
+      const { data } = await this.client.patch('/auth/me', patch);
+      await setMeta(this.db, 'profilePatch', null);
+      this.onProfile(data.user);
+    } catch (err) {
+      const status = err?.response?.status;
+      // The server refused the change for good (validation): drop it and take
+      // the server's profile, instead of failing every sync from now on.
+      if (status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
+        await setMeta(this.db, 'profilePatch', null);
+        const { data } = await this.client.get('/auth/me').catch(() => ({ data: null }));
+        if (data?.user) this.onProfile(data.user);
+        return;
+      }
+      throw err;
+    }
   }
 
   // ---------------------------------------------------------------- user actions

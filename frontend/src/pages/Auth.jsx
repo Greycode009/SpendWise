@@ -1,46 +1,89 @@
-import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CloudOff, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { CURRENCIES } from '@spendwise/shared';
 import Logo from '../components/Logo.jsx';
-import { TextField } from '../components/fields.jsx';
+import { PasswordField, TextField } from '../components/fields.jsx';
 import { Spinner } from '../components/ui.jsx';
 import { useOnline } from '../hooks/useOnline.js';
 import { useSession } from '../hooks/useSession.js';
 import { errorMessage } from '../services/api.js';
 import { login, register } from '../services/auth.js';
 
+/** A slice of the real ledger, with plausible figures, so the sign-in screen shows what the app is. */
+function LedgerPreview() {
+  const rows = [
+    { label: 'Groceries', meta: 'Today · Cash', amount: '−Rs 1,840', tone: 'text-fg' },
+    { label: 'Salary', meta: 'Yesterday · Bank', amount: '+Rs 65,000', tone: 'text-income' },
+    { label: 'Sita Gurung', meta: 'Lent · due in 3 days', amount: 'Rs 5,000', tone: 'text-lent' },
+    { label: 'Bijay Thapa', meta: 'Borrowed · 2 Nov', amount: 'Rs 2,500', tone: 'text-fg-3', settled: true },
+  ];
+  return (
+    <div className="card w-full max-w-sm p-6 shadow-[0_8px_24px_rgb(0_0_0/0.06)]" aria-hidden="true">
+      <p className="text-sm text-fg-2">Balance</p>
+      <p className="num mt-2 text-4xl font-medium">Rs 48,250</p>
+      <div className="mt-6 divide-y divide-line border-t border-dashed border-line-strong">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-medium">{r.label}</p>
+              <p className="truncate text-sm text-fg-3">{r.meta}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <span className={`num text-[15px] ${r.tone}`}>{r.amount}</span>
+              {r.settled && <span className="stamp text-income">Settled</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AuthShell({ title, subtitle, children, footer }) {
   const online = useOnline();
+  useEffect(() => {
+    document.title = `${title} · SpendWise`;
+  }, [title]);
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-12 text-white lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full bg-brand-400/20 blur-3xl" />
-        <Logo textClass="text-white [&>span]:text-brand-200" />
-        <div className="my-auto max-w-md space-y-6">
-          <h2 className="text-4xl leading-tight font-bold">Know where your money goes — even offline.</h2>
-          <ul className="space-y-4 text-brand-100">
-            <li className="flex gap-3"><CloudOff className="size-5 shrink-0" /> Works without internet and syncs when you're back online.</li>
-            <li className="flex gap-3"><Users className="size-5 shrink-0" /> Track who owes you and whom you owe.</li>
-            <li className="flex gap-3"><Smartphone className="size-5 shrink-0" /> Install it on your Android phone like a real app.</li>
-            <li className="flex gap-3"><ShieldCheck className="size-5 shrink-0" /> Your records are private to your account.</li>
-          </ul>
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(480px,1fr)]">
+      <div className="hidden flex-col border-r border-line bg-sunken p-12 lg:flex">
+        <Logo />
+        <div className="my-auto grid gap-12">
+          <div className="max-w-md">
+            <h2 className="text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">A pocket ledger for what you spend, earn, lend and borrow</h2>
+            <ul className="mt-6 space-y-3 text-fg-2">
+              <li className="flex gap-3">
+                <CloudOff className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Works without internet, syncs when you are back online
+              </li>
+              <li className="flex gap-3">
+                <Users className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Tracks who owes you and whom you owe
+              </li>
+              <li className="flex gap-3">
+                <Smartphone className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Installs on your phone like an app
+              </li>
+              <li className="flex gap-3">
+                <ShieldCheck className="mt-0.5 size-[18px] shrink-0 text-fg-3" strokeWidth={1.5} aria-hidden="true" /> Records stay private to your account
+              </li>
+            </ul>
+          </div>
+          <LedgerPreview />
         </div>
       </div>
-      <div className="flex flex-col justify-center px-5 py-10 sm:px-12">
+      <main className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
-          <Logo className="mb-10 lg:hidden" />
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+          <Logo className="mb-12 lg:hidden" />
+          <h1 className="text-[28px] leading-tight font-medium">{title}</h1>
+          <p className="mt-2 text-fg-2">{subtitle}</p>
           {!online && (
-            <p className="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-              <CloudOff className="size-4 shrink-0" /> You're offline. Signing in needs a connection the first time.
+            <p className="mt-4 flex items-center gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn" role="status">
+              <CloudOff className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" /> You are offline. Signing in needs a connection the first time
             </p>
           )}
-          <div className="mt-6">{children}</div>
-          <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">{footer}</p>
+          <div className="mt-8">{children}</div>
+          <p className="mt-8 text-center text-sm text-fg-2">{footer}</p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -49,6 +92,7 @@ export function Login() {
   const [params] = useSearchParams();
   const current = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState(current?.user?.email || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
@@ -61,7 +105,9 @@ export function Login() {
     setLoading(true);
     try {
       await login(email.trim(), password);
-      navigate('/', { replace: true });
+      const from = location.state?.from;
+      const target = from?.pathname && !/^\/(login|register)/.test(from.pathname) ? `${from.pathname}${from.search || ''}` : '/';
+      navigate(target, { replace: true });
     } catch (err) {
       setError(errorMessage(err, 'Could not sign in'));
     } finally {
@@ -72,11 +118,11 @@ export function Login() {
   return (
     <AuthShell
       title={reauth ? 'Sign in again' : 'Welcome back'}
-      subtitle={reauth ? 'Your session expired. Your unsynced changes are safe and will sync after you sign in.' : 'Sign in to your SpendWise account.'}
+      subtitle={reauth ? 'Your session expired. Changes on this device are safe and sync after you sign in' : 'Sign in to your SpendWise account'}
       footer={
         <>
           New here?{' '}
-          <Link to="/register" className="font-semibold text-brand-700 dark:text-brand-300">
+          <Link to="/register" className="font-medium text-accent-ink underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>
@@ -84,10 +130,10 @@ export function Login() {
     >
       <form className="space-y-4" onSubmit={submit} noValidate>
         <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" required />
-        <TextField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</p>}
-        <button type="submit" className="btn-primary btn w-full py-3" disabled={loading || !email || !password}>
-          {loading && <Spinner className="size-4" />} Sign in
+        <PasswordField value={password} onChange={setPassword} autoComplete="current-password" required />
+        {error && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" role="alert">{error}</p>}
+        <button type="submit" className="btn btn-primary w-full" disabled={loading || !email || !password}>
+          {loading && <Spinner className="size-4" label="Signing in" />} Sign in
         </button>
       </form>
     </AuthShell>
@@ -104,7 +150,7 @@ export function Register() {
   async function submit(e) {
     e.preventDefault();
     setError(null);
-    if (form.password.length < 8) return setError('Password must be at least 8 characters.');
+    if (form.password.length < 8) return setError('Use a password of at least 8 characters');
     setLoading(true);
     try {
       await register({ ...form, email: form.email.trim(), name: form.name.trim() });
@@ -119,11 +165,11 @@ export function Register() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Start tracking in under a minute."
+      subtitle="Your entries stay on this device and sync to your account"
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-brand-700 dark:text-brand-300">
+          <Link to="/login" className="font-medium text-accent-ink underline-offset-4 hover:underline">
             Sign in
           </Link>
         </>
@@ -132,7 +178,7 @@ export function Register() {
       <form className="space-y-4" onSubmit={submit} noValidate>
         <TextField label="Your name" value={form.name} onChange={set('name')} autoComplete="name" required />
         <TextField label="Email" type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
-        <TextField label="Password" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
+        <PasswordField value={form.password} onChange={set('password')} autoComplete="new-password" required hint="At least 8 characters" />
         <div>
           <label className="field-label" htmlFor="currency">
             Currency
@@ -145,11 +191,10 @@ export function Register() {
             ))}
           </select>
         </div>
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</p>}
-        <button type="submit" className="btn-primary btn w-full py-3" disabled={loading || !form.name || !form.email || !form.password}>
-          {loading && <Spinner className="size-4" />} Create account
+        {error && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" role="alert">{error}</p>}
+        <button type="submit" className="btn btn-primary w-full" disabled={loading || !form.name || !form.email || !form.password}>
+          {loading && <Spinner className="size-4" label="Creating account" />} Create account
         </button>
-        <p className="text-center text-xs text-slate-400">At least 8 characters. Passwords are stored securely hashed.</p>
       </form>
     </AuthShell>
   );
