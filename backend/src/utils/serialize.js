@@ -29,6 +29,7 @@ export function serializeUser(user) {
     email: user.email,
     name: user.name,
     currency: user.currency,
+    role: user.role ?? 'user',
     createdAt: user.createdAt.toISOString(),
   };
 }

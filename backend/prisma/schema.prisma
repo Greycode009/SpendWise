@@ -29,6 +29,11 @@ enum LoanDirection {
   borrowed
 }
 
+enum Role {
+  user
+  admin
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
@@ -37,6 +42,15 @@ model User {
   currency     String   @default("NPR")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Administration. A disabled account cannot sign in and its sessions are
+  // revoked; its data is kept until an admin deletes the account.
+  role              Role      @default(user)
+  disabledAt        DateTime?
+  disabledReason    String?
+  lastLoginAt       DateTime?
+  lastSeenAt        DateTime? // last authenticated request, updated at most every few minutes
+  passwordChangedAt DateTime?
 
   refreshTokens RefreshToken[]
   categories    Category[]
@@ -50,6 +64,10 @@ model User {
   receivedLinks    PersonLink[]        @relation("LinkInvitee")
   sentRequests     SettlementRequest[] @relation("RequestFrom")
   receivedRequests SettlementRequest[] @relation("RequestTo")
+  auditEntries     AuditLog[]          @relation("AuditActor")
+
+  @@index([createdAt])
+  @@index([lastSeenAt])
 }
 
 model RefreshToken {
@@ -246,4 +264,37 @@ model SettlementRequest {
   @@index([toUserId, status])
   @@index([fromUserId, status])
   @@index([loanId])
+}
+
+// ---------------------------------------------------------------- admin
+//
+// Audit log: who did what, for admin actions and sign-in events. The target
+// is stored by id AND email without a foreign key, so the history survives
+// when an account is deleted. `details` never holds financial data.
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorId      String?  @db.Uuid
+  actorEmail   String?
+  action       String
+  targetUserId String?  @db.Uuid
+  targetEmail  String?
+  details      Json?
+  ip           String?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([targetUserId])
+  @@index([actorId])
+}
+
+// App-wide switches an admin can change at runtime (registration open,
+// announcement banner). One row per key; values are JSON.
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
 }

@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChartColumn, House, ListChecks, Plus, Settings, Users, CloudOff, LogIn } from 'lucide-react';
+import { ChartColumn, House, ListChecks, Plus, Settings, Users, CloudOff, LogIn, Megaphone, TriangleAlert, X } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import SyncBadge from '../components/SyncBadge.jsx';
 import ErrorBoundary from '../components/ErrorBoundary.jsx';
 import { useOnline } from '../hooks/useOnline.js';
 import { useSession } from '../hooks/useSession.js';
 import { useSharing } from '../hooks/useSharing.jsx';
+import { appStatus } from '../services/admin.js';
 import { cx } from '../utils/format.js';
 
 /** How many invites and payments wait for an answer, shown on the People tab. */
@@ -118,9 +119,43 @@ function BottomNav() {
   );
 }
 
+const DISMISSED_KEY = 'spendwise.announcement.dismissed';
+
+/** The admin's announcement, fetched when the app opens and whenever it comes back online. */
+function useAnnouncement(online) {
+  const [announcement, setAnnouncement] = useState(null);
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(DISMISSED_KEY);
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!online) return undefined;
+    let live = true;
+    appStatus()
+      .then((s) => live && setAnnouncement(s.announcement))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [online]);
+  const dismiss = () => {
+    setDismissed(announcement.text);
+    try {
+      localStorage.setItem(DISMISSED_KEY, announcement.text);
+    } catch {
+      /* ignore */
+    }
+  };
+  return announcement && announcement.text !== dismissed ? { ...announcement, dismiss } : null;
+}
+
 function Banners() {
   const online = useOnline();
   const session = useSession();
+  const announcement = useAnnouncement(online);
   if (session?.expired) {
     return (
       <Link
@@ -137,6 +172,19 @@ function Banners() {
       <div className="flex items-center justify-center gap-2 border-b border-line bg-raised px-4 py-2 text-center text-sm text-fg-2" role="status">
         <CloudOff className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         Offline. New entries are saved on this device and sync later
+      </div>
+    );
+  }
+  if (announcement) {
+    const warn = announcement.tone === 'warn';
+    const Icon = warn ? TriangleAlert : Megaphone;
+    return (
+      <div className={cx('flex items-center gap-2 border-b border-line py-1 pr-1 pl-4 text-sm', warn ? 'bg-warn-soft text-warn' : 'bg-accent-soft text-accent-ink')} role="status">
+        <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <p className="flex-1 py-1 text-center">{announcement.text}</p>
+        <button type="button" className="btn btn-ghost btn-icon size-8 shrink-0 text-current" onClick={announcement.dismiss} aria-label="Hide announcement">
+          <X className="size-4" strokeWidth={1.5} />
+        </button>
       </div>
     );
   }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AtSign, ChevronRight, Coins, Download, LogOut, Monitor, Moon, RefreshCw, Smartphone, Sun, Tags, UserRound } from 'lucide-react';
+import { AtSign, ChevronRight, Coins, Download, KeyRound, LogOut, Monitor, Moon, RefreshCw, Smartphone, Sun, Tags, UserRound } from 'lucide-react';
 import { CURRENCIES, formatBS, todayISO } from '@spendwise/shared';
 import CurrencySheet from '../components/CurrencySheet.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { ConfirmSheet, Section, Segmented, Sheet } from '../components/ui.jsx';
 import { useSyncSummary } from '../components/SyncBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { TextField } from '../components/fields.jsx';
+import { PasswordField, TextField } from '../components/fields.jsx';
+import { api, errorMessage } from '../services/api.js';
 import { useData } from '../hooks/useData.jsx';
 import { useInstallPrompt } from '../hooks/useInstallPrompt.js';
 import { useSession } from '../hooks/useSession.js';
@@ -83,6 +84,8 @@ export default function Settings() {
   const [nameError, setNameError] = useState(null);
   const [iosHelp, setIosHelp] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [pw, setPw] = useState({ current: '', next: '', error: null, busy: false });
   const currency = user?.currency || 'NPR';
 
   /** Profile changes apply instantly and sync like everything else. */
@@ -113,6 +116,14 @@ export default function Settings() {
               }}
             />
             <Row icon={AtSign} label="Email" value={user?.email} />
+            <Row
+              icon={KeyRound}
+              label="Password"
+              onClick={() => {
+                setPw({ current: '', next: '', error: null, busy: false });
+                setPasswordOpen(true);
+              }}
+            />
             <Row
               icon={Coins}
               label="Currency"
@@ -203,6 +214,37 @@ export default function Settings() {
           />
           <button type="submit" className="btn btn-primary w-full">
             Save
+          </button>
+        </form>
+      </Sheet>
+
+      <Sheet open={passwordOpen} onClose={pw.busy ? () => {} : () => setPasswordOpen(false)} title="Change password" description="You stay signed in here. Other devices are signed out and need the new password.">
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (pw.next.length < 8) return setPw((p) => ({ ...p, error: 'Use a new password of at least 8 characters' }));
+            setPw((p) => ({ ...p, busy: true, error: null }));
+            try {
+              const { data } = await api.post('/auth/me/password', { currentPassword: pw.current, newPassword: pw.next });
+              sessionStore.update({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user });
+              setPasswordOpen(false);
+              toast('Password changed');
+            } catch (err) {
+              setPw((p) => ({ ...p, busy: false, error: errorMessage(err, 'Could not change your password') }));
+            }
+          }}
+        >
+          <PasswordField label="Current password" value={pw.current} onChange={(v) => setPw((p) => ({ ...p, current: v, error: null }))} autoComplete="current-password" required />
+          <PasswordField label="New password" value={pw.next} onChange={(v) => setPw((p) => ({ ...p, next: v, error: null }))} autoComplete="new-password" required hint="At least 8 characters" />
+          {pw.error && (
+            <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" role="alert">
+              {pw.error}
+            </p>
+          )}
+          <button type="submit" className="btn btn-primary w-full" disabled={pw.busy || !pw.current || !pw.next}>
+            Change password
           </button>
         </form>
       </Sheet>

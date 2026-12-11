@@ -83,3 +83,36 @@ most recent edit wins; a deleted item stays deleted.
 Your records are visible only to your account. Logging out removes your data
 from that device (it stays safe on the server). If you have unsynced changes,
 SpendWise warns you first.
+
+## Admin console (admin accounts only)
+
+Admin accounts are separate from user accounts. They run SpendWise and have no
+ledger: signing in with one opens the admin console instead of the money app.
+Use a different, regular account for your own money.
+
+The first admin is made on the server with
+`npm run admin:grant -- admin@example.com --create`, which prints a one-time password.
+After that, admins add more from **Users → Admins → New admin**. The console needs a connection.
+
+- **Overview** — what needs attention (rejected syncs, failed sign-ins, disabled accounts,
+  old invites), users, sign-ups and sign-ins over 30 days, and what people keep in SpendWise.
+- **Users** — search and filter users, or switch to **Admins**. Open an account to edit its
+  name or email, reset the password (you get a one-time password to hand over), sign it out of
+  one or all devices, disable it (signed out and blocked, data kept) or delete it for good after
+  typing its email. **New user** works even while sign-ups are closed.
+  Making a user an admin hides their ledger until the role is removed.
+- **Insights** — a report for the last 30 days, 90 days or 12 months: highlights in plain words,
+  growth and activity compared with the period before, how many new users get started and come
+  back week by week, which features people use, when they add entries, favourite categories and
+  payment methods, and loan status. **Download** saves it as a CSV for Excel or Google Sheets;
+  **Print** gives a clean page you can save as PDF.
+- **Activity** — sign-ins, failed sign-ins and every admin action, searchable by email or IP address.
+- **Sync** — how many uploaded changes were applied, lost a conflict or were rejected, and why.
+- **System** — server and database status, open or close new sign-ups, an announcement banner for
+  everyone, and housekeeping that removes old sessions, sync receipts, deleted-record markers,
+  unanswered invites and old activity.
+- **Your account** (avatar) — your name, password, theme and log out.
+
+Admins never see anyone's amounts, descriptions or the people in their ledger: only counts.
+
+Every user can change their password in **Settings → Password**. Other devices are signed out.

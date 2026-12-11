@@ -12,6 +12,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node --env-file-if-exists=.env prisma/seed.js",
     "db:studio": "prisma studio",
+    "admin:grant": "node --env-file-if-exists=.env scripts/make-admin.js",
     "postinstall": "prisma generate",
     "test": "vitest run"
   },

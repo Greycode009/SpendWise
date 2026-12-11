@@ -23,6 +23,12 @@ Base URL: `/api` (same origin as the app, or `VITE_API_URL` when hosted separate
 | 401 | `TOKEN_EXPIRED` | Access token expired → call `/auth/refresh` |
 | 401 | `SESSION_EXPIRED` | Refresh token invalid/used/expired → log in again |
 | 401 | `INVALID_CREDENTIALS` | Wrong email or password |
+| 401 | `ACCOUNT_DISABLED` | An admin disabled this account (403 on `/auth/login` with the right password) |
+| 403 | `ADMIN_ONLY` | Admin route called by a regular account |
+| 403 | `ADMIN_ACCOUNT` | Ledger route (records, sync, dashboard, sharing, currency conversion) called by an admin account: admins have no ledger |
+| 403 | `REGISTRATION_CLOSED` | An admin closed new sign-ups |
+| 403 | `SELF_ACTION` | An admin tried to disable, delete, reset or change the role of their own account |
+| 409 | `IS_ADMIN` / `LAST_ADMIN` | Remove the admin role first / at least one active admin must remain |
 | 404 | `NOT_FOUND` | Record does not exist **or belongs to another user** |
 | 409 | `EMAIL_TAKEN` / `CONFLICT` / `STALE` | Duplicate email, duplicate id, or a newer version exists |
 | 422 | `INVALID_REFERENCE` | Referenced category/person/loan is missing, deleted, not yours, or wrong type |
@@ -38,6 +44,9 @@ Base URL: `/api` (same origin as the app, or `VITE_API_URL` when hosted separate
 | POST | `/auth/logout` | `{ refreshToken }` | `204` — refresh token revoked |
 | GET | `/auth/me` | — | `{ user }` |
 | PATCH | `/auth/me` | `{ name?, currency? }` | `{ user }` |
+| POST | `/auth/me/password` | `{ currentPassword, newPassword (≥8) }` | New `{ user, accessToken, refreshToken }`; every other session is revoked |
+
+`user` includes `role` (`user` or `admin`).
 
 Access tokens live 15 minutes, refresh tokens 30 days (configurable). Login and
 register are rate-limited to 20 requests per 15 minutes per IP.
@@ -144,6 +153,42 @@ changed after it (a 30-second overlap is included), **including deletions**
 
 See [SYNC.md](SYNC.md) for the full protocol and conflict rules.
 
-## Health
+## Health and app status
 
 `GET /health` → `{ "status": "ok", "time": "…" }`
+
+`GET /app/status` (no sign-in) → `{ registrationOpen, announcement: { text, tone } | null }`
+
+## Admin
+
+All routes need an access token for an account with `role: "admin"`; others get
+`403 ADMIN_ONLY`. Admin accounts only run the service: every ledger route answers
+them with `403 ADMIN_ACCOUNT`, and they are not counted as users in the overview.
+Creating an admin account seeds no categories; demoting one that never had a
+ledger seeds the defaults. They return accounts, counts and technical health only, never
+amounts, descriptions, notes or anyone's ledger contacts. Every change is written
+to the audit log.
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/admin/overview` | — | Account, usage, sharing and sync figures; 30-day sign-up and sign-in series; currencies; newest accounts |
+| GET | `/admin/users` | `?q&status=active\|disabled&role=user\|admin&sort=newest\|oldest\|seen\|name\|email&limit&offset` | `{ data, total, limit, offset }`, each with record counts |
+| POST | `/admin/users` | `{ name, email, currency?, role?, password? }` | `201 { user, temporaryPassword }`; works while sign-ups are closed. Without `password` a one-time password is generated |
+| GET | `/admin/users/:id` | — | `{ user, counts, sessions, sync, activity }` |
+| PATCH | `/admin/users/:id` | `{ name?, email?, role? }` | `{ user }` |
+| POST | `/admin/users/:id/disable` | `{ reason? }` | `{ user }`; sessions revoked, sign-in refused |
+| POST | `/admin/users/:id/enable` | — | `{ user }` |
+| POST | `/admin/users/:id/sign-out` | — | `{ revoked }` sessions |
+| DELETE | `/admin/users/:id/sessions/:sessionId` | — | `{ revoked: 1 }` |
+| POST | `/admin/users/:id/reset-password` | — | `{ temporaryPassword }`, shown once; sessions revoked |
+| DELETE | `/admin/users/:id` | `{ confirmEmail }` | `204`; deletes the account and all its data |
+| GET | `/admin/audit` | `?action (prefix)&q (email or IP)&userId&limit&offset` | `{ data, total, limit, offset, actions }` |
+| GET | `/admin/insights` | `?days=30\|90\|365&tz=<IANA zone>` | Growth and activity series (daily, weekly for 365), period-over-period totals, engagement (DAU/WAU/MAU), new-user funnel, feature adoption, weekly retention cohorts, entry habits (type, payment method, default categories, weekday × hour), loan status counts. Counts only; custom category names are grouped |
+| GET | `/admin/sync` | `?days=1..90` (default 7) | Results by type and day, top rejection reasons, latest rejections |
+| GET | `/admin/system` | — | Database, runtime, row counts, sessions, configuration, housekeeping preview |
+| POST | `/admin/maintenance` | `{ task, days? (≥7) }` | `{ task, days, removed }`. Tasks: `prune-tokens`, `prune-sync-log`, `purge-tombstones`, `prune-invites`, `prune-audit` |
+| GET / PATCH | `/admin/settings` | `{ registrationOpen?, announcement? (≤280), announcementTone? info\|warn }` | `{ settings }` |
+
+Audit actions: `auth.register`, `auth.login`, `auth.login_failed`,
+`auth.password_change`, `admin.user.create|update|role|disable|enable|sign_out|password_reset|delete`,
+`admin.maintenance`, `admin.settings`.

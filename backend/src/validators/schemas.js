@@ -175,3 +175,81 @@ export const monthQuerySchema = z.object({
     .optional(),
   months: z.coerce.number().int().min(1).max(24).default(6),
 });
+
+// ------------------------------------------------------------ account
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'is required').max(128),
+  newPassword: z.string().min(8, 'must be at least 8 characters').max(128),
+});
+
+// ------------------------------------------------------------ admin
+
+const email = z.email({ message: 'must be a valid email' }).trim().toLowerCase().max(254);
+const page = {
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+};
+
+export const adminUserQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(['active', 'disabled']).optional(),
+  role: z.enum(['user', 'admin']).optional(),
+  sort: z.enum(['newest', 'oldest', 'seen', 'name', 'email']).default('newest'),
+  ...page,
+});
+
+export const adminCreateUserSchema = z.object({
+  name,
+  email,
+  currency: z.enum(CURRENCY_CODES).optional(),
+  role: z.enum(['user', 'admin']).default('user'),
+  // Optional: without one a temporary password is generated and shown once.
+  password: z.preprocess(emptyToNull, z.string().min(8, 'must be at least 8 characters').max(128).nullable().optional()),
+});
+
+export const adminUpdateUserSchema = z
+  .object({
+    name: name.optional(),
+    email: email.optional(),
+    role: z.enum(['user', 'admin']).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+
+export const adminDisableSchema = z.object({
+  reason: optionalText(200),
+});
+
+export const adminDeleteSchema = z.object({
+  confirmEmail: z.string().trim().toLowerCase().max(254),
+});
+
+export const adminAuditQuerySchema = z.object({
+  action: z.string().trim().max(60).optional(),
+  q: z.string().trim().max(100).optional(),
+  userId: uuid.optional(),
+  ...page,
+});
+
+export const adminSyncQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(90).default(7),
+});
+
+export const adminInsightsQuerySchema = z.object({
+  days: z.coerce.number().pipe(z.union([z.literal(30), z.literal(90), z.literal(365)], { message: 'must be 30, 90 or 365' })).default(30),
+  tz: z.string().trim().max(64).optional(),
+});
+
+export const adminMaintenanceSchema = z.object({
+  task: z.enum(['prune-tokens', 'prune-sync-log', 'purge-tombstones', 'prune-invites', 'prune-audit']),
+  // Minimum ages keep a slip of the finger from wiping recent history.
+  days: z.coerce.number().int().min(7).max(3650).optional(),
+});
+
+export const adminSettingsSchema = z
+  .object({
+    registrationOpen: z.boolean().optional(),
+    announcement: z.string().trim().max(280).optional(),
+    announcementTone: z.enum(['info', 'warn']).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });

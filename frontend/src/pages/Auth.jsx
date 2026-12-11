@@ -9,6 +9,7 @@ import { useOnline } from '../hooks/useOnline.js';
 import { useSession } from '../hooks/useSession.js';
 import { errorMessage } from '../services/api.js';
 import { login, register } from '../services/auth.js';
+import { appStatus } from '../services/admin.js';
 
 /** A slice of the real ledger, with plausible figures, so the sign-in screen shows what the app is. */
 function LedgerPreview() {
@@ -145,7 +146,14 @@ export function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', currency: 'NPR' });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [closed, setClosed] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    appStatus()
+      .then((s) => setClosed(!s.registrationOpen))
+      .catch(() => {});
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -175,6 +183,11 @@ export function Register() {
         </>
       }
     >
+      {closed && (
+        <p className="mb-4 rounded-lg bg-warn-soft p-3 text-sm text-warn" role="status">
+          New sign-ups are closed at the moment. If you need an account, ask the SpendWise team
+        </p>
+      )}
       <form className="space-y-4" onSubmit={submit} noValidate>
         <TextField label="Your name" value={form.name} onChange={set('name')} autoComplete="name" required />
         <TextField label="Email" type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
@@ -192,7 +205,7 @@ export function Register() {
           </select>
         </div>
         {error && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" role="alert">{error}</p>}
-        <button type="submit" className="btn btn-primary w-full" disabled={loading || !form.name || !form.email || !form.password}>
+        <button type="submit" className="btn btn-primary w-full" disabled={closed || loading || !form.name || !form.email || !form.password}>
           {loading && <Spinner className="size-4" label="Creating account" />} Create account
         </button>
       </form>
