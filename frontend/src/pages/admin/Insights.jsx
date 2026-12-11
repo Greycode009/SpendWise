@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowUpRight, Download, Lightbulb, Printer } from 'lucide-react';
@@ -7,6 +6,7 @@ import { adminApi } from '../../services/admin.js';
 import { cx } from '../../utils/format.js';
 import { AdminHeader, DayBars, Legend, LoadState, RefreshButton, useAdminQuery } from './ui.jsx';
 import { downloadReport } from './report.js';
+import { usePrintInLight } from '../../hooks/usePrintInLight.js';
 
 const PERIODS = [
   { value: 30, label: '30 days' },
@@ -232,25 +232,6 @@ function Retention({ cohorts }) {
       <p className="mt-2 text-xs text-fg-3">Share of each week's new users who added an entry, loan or repayment in each week after joining</p>
     </div>
   );
-}
-
-/** Print on paper colours: switch a dark theme to light just for printing. */
-function usePrintInLight() {
-  useEffect(() => {
-    const root = document.documentElement;
-    let wasDark = false;
-    const before = () => {
-      wasDark = root.classList.contains('dark');
-      root.classList.remove('dark');
-    };
-    const after = () => wasDark && root.classList.add('dark');
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
 }
 
 export default function AdminInsights() {

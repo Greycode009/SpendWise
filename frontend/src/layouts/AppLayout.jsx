@@ -37,7 +37,7 @@ const NAV = [
 function Sidebar() {
   const user = useSession()?.user;
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sunken px-4 py-6 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sunken px-4 py-6 lg:flex print:hidden">
       <Link to="/" className="flex h-8 items-center px-2" aria-label="SpendWise home">
         <Logo />
       </Link>
@@ -76,7 +76,7 @@ function Sidebar() {
 function BottomNav() {
   const items = [NAV[0], NAV[1], null, NAV[2], NAV[3]];
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card lg:hidden" aria-label="Main">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card lg:hidden print:hidden" aria-label="Main">
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center">
         {items.map((item) =>
           item ? (
@@ -208,7 +208,7 @@ export default function AppLayout() {
   }, [pathname]);
 
   return (
-    <div className="min-h-dvh lg:pl-60">
+    <div className="min-h-dvh lg:pl-60 print:pl-0">
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-card px-4 py-2 font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-accent"
@@ -216,14 +216,14 @@ export default function AppLayout() {
         Skip to content
       </a>
       <Sidebar />
-      <div className="safe-top sticky top-0 z-20">
+      <div className="safe-top sticky top-0 z-20 print:hidden">
         <Banners />
       </div>
       <main
         id="main"
         ref={main}
         tabIndex={-1}
-        className={cx('mx-auto w-full max-w-6xl px-4 pt-4 outline-none sm:px-6 lg:px-8 lg:pt-8', hideBottomNav ? 'pb-12' : 'pb-28 lg:pb-12')}
+        className={cx('mx-auto w-full max-w-6xl px-4 pt-4 outline-none sm:px-6 lg:px-8 lg:pt-8 print:max-w-none print:p-0', hideBottomNav ? 'pb-12' : 'pb-28 lg:pb-12')}
       >
         <ErrorBoundary resetKey={pathname}>
           <Outlet />

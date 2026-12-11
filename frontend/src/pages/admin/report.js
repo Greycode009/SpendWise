@@ -2,13 +2,9 @@
  * Insights as a CSV file that opens in Excel or Google Sheets: highlights,
  * headline figures, then each table. Counts only, like the screen.
  */
-const cell = (v) => {
-  const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-const line = (...values) => values.map(cell).join(',');
+import { downloadCsv, csvLine as line } from '../../utils/csv.js';
 
-export function reportCsv(d, highlights) {
+export function reportLines(d, highlights) {
   const days = d.days === 365 ? '12 months' : `${d.days} days`;
   const rows = [
     line('SpendWise insights report'),
@@ -68,18 +64,9 @@ export function reportCsv(d, highlights) {
     line('Overdue', d.loans.overdue),
     line('Settled', d.loans.settled),
   ];
-  return rows.join('\r\n');
+  return rows;
 }
 
 export function downloadReport(d, highlights) {
-  // A byte-order mark so Excel reads the file as UTF-8.
-  const blob = new Blob(['\ufeff', reportCsv(d, highlights)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `spendwise-insights-${d.days === 365 ? '12-months' : `${d.days}-days`}-${d.generatedAt.slice(0, 10)}.csv`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadCsv(`spendwise-insights-${d.days === 365 ? '12-months' : `${d.days}-days`}-${d.generatedAt.slice(0, 10)}.csv`, reportLines(d, highlights));
 }
