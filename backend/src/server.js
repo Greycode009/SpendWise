@@ -3,6 +3,7 @@ import { assertProductionConfig, config } from './config.js';
 import { prisma } from './lib/prisma.js';
 import { pruneRefreshTokens } from './services/auth.service.js';
 import { pruneSyncLog } from './services/sync.service.js';
+import { pruneAuditLog } from './services/audit.service.js';
 
 assertProductionConfig();
 
@@ -11,11 +12,11 @@ const server = app.listen(config.port, () => {
   console.log(`SpendWise API listening on http://localhost:${config.port} (${config.env})`);
 });
 
-// Housekeeping once a day: drop expired refresh tokens and old sync op ids.
+// Housekeeping once a day: drop expired refresh tokens, old sync op ids and year-old audit entries.
 async function housekeeping() {
   try {
-    const [tokens, ops] = await Promise.all([pruneRefreshTokens(), pruneSyncLog()]);
-    if (tokens || ops) console.log(`[housekeeping] removed ${tokens} tokens, ${ops} sync log entries`);
+    const [tokens, ops, entries] = await Promise.all([pruneRefreshTokens(), pruneSyncLog(), pruneAuditLog()]);
+    if (tokens || ops || entries) console.log(`[housekeeping] removed ${tokens} tokens, ${ops} sync log entries, ${entries} audit entries`);
   } catch (err) {
     console.error('[housekeeping] failed', err.message);
   }

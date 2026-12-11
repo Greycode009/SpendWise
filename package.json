@@ -16,6 +16,7 @@
     "db:migrate": "npm run db:migrate -w backend",
     "db:deploy": "npm run db:deploy -w backend",
     "db:seed": "npm run db:seed -w backend",
+    "admin:grant": "npm run admin:grant -w backend --",
     "test": "npm run test -w shared && npm run test -w backend && npm run test -w frontend",
     "test:e2e": "node e2e/run.mjs",
     "screenshots": "node e2e/screenshots.mjs"

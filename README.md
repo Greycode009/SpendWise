@@ -25,6 +25,7 @@ your account when you're back online.
 - **Insights** — spending by category, 6-month income vs expenses, daily spending, savings rate, change vs last month
 - **PWA** — installable, app icon & shortcuts, works offline, update prompt
 - **Offline-first sync** — local IndexedDB store, sync queue with pending/syncing/synced/failed states, retries with backoff, duplicate protection, multi-device conflict rules
+- **Admin console** (`/admin`) — a separate app for admin accounts, which have no ledger of their own: accounts (search, create, edit, roles, disable, sign out, one-time passwords, delete), usage and sign-up charts, an insights report (growth, retention, feature use, habits; CSV and print), sync health, audit log, system status, housekeeping, closing sign-ups and an announcement banner. Shows counts only, never anyone's entries
 - **Mobile-first UI** — bottom navigation + big "+" button on phones, sidebar on desktop, light/dark themes, 12 currencies (NPR default, lakh grouping)
 
 ## Quick start
@@ -33,7 +34,8 @@ your account when you're back online.
 npm install
 cp backend/.env.example backend/.env     # set DATABASE_URL + JWT_SECRET
 npm run db:migrate                       # create tables
-npm run db:seed                          # optional: demo@spendwise.app / demo1234
+npm run db:seed                          # optional: demo@spendwise.app / demo1234, admin@spendwise.app / admin1234
+npm run admin:grant -- admin@example.com --create   # create your first admin account
 npm run dev                              # API :4000 + app :5173
 ```
 
@@ -66,8 +68,9 @@ docs/       documentation (below) + SpendWise-Documentation.pdf
 | `npm run build` | Production build of the PWA (`frontend/dist`) |
 | `npm start` | Serve API **and** the built PWA on :4000 |
 | `npm run db:migrate` / `db:deploy` | Create/apply migrations (dev / production) |
-| `npm run db:seed` | Demo account with 3 months of data |
-| `npm test` | 62 unit + API + offline-engine tests |
+| `npm run db:seed` | Demo account with 3 months of data, plus an admin account |
+| `npm run admin:grant -- <email> --create` | Create an admin account and print a one-time password (without `--create`: turn an existing account into an admin; `--revoke` to undo) |
+| `npm test` | Unit, API (incl. admin) and offline-engine tests |
 | `npm run test:e2e` | 20-step browser test incl. offline mode (app must be running) |
 
 ## Documentation

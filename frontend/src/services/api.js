@@ -51,10 +51,28 @@ api.interceptors.response.use(
       await refreshTokens();
       return api(config);
     }
-    if (response?.status === 401 && code === 'INVALID_TOKEN') session.markExpired();
+    if (response?.status === 401 && (code === 'INVALID_TOKEN' || code === 'ACCOUNT_DISABLED')) session.markExpired();
+    // The role changed on the server: an admin was made a regular account or the other way round.
+    if (response?.status === 403 && (code === 'ADMIN_ACCOUNT' || code === 'ADMIN_ONLY')) refreshProfile();
     throw error;
   },
 );
+
+/**
+ * Re-read the signed-in account (role, name, currency). The app switches
+ * between the money app and the admin console when the role changed.
+ */
+let profileRequest = null;
+export function refreshProfile() {
+  profileRequest ??= api
+    .get('/auth/me')
+    .then(({ data }) => session.update({ user: data.user }))
+    .catch(() => {})
+    .finally(() => {
+      profileRequest = null;
+    });
+  return profileRequest;
+}
 
 /** True when the request never got an HTTP response (offline, DNS, timeout…). */
 export const isNetworkError = (err) => Boolean(err?.isAxiosError) && !err.response;

@@ -1,9 +1,11 @@
 /**
- * Creates a demo account with three months of realistic sample data, plus a
- * second account for trying "settle from another account".
+ * Creates a demo account with three months of realistic sample data, a
+ * second account for trying "settle from another account", and an admin.
  *   npm run db:seed                 reset both accounts
  *   npm run db:seed -- --friend     (re)create only the friend account
+ *   npm run db:seed -- --admin      (re)create only the admin account
  * Login: demo@spendwise.app / demo1234
+ * Admin: admin@spendwise.app / admin1234 (opens the admin panel only; admins have no ledger)
  * Friend: aarav@spendwise.app / demo1234 (Aarav, who owes the demo user money).
  * A full reset links the demo user's "Aarav Sharma" to the friend account.
  */
@@ -24,7 +26,19 @@ async function seedFriend() {
   return user;
 }
 
+const ADMIN_EMAIL = 'admin@spendwise.app';
+
+async function seedAdmin() {
+  await prisma.user.deleteMany({ where: { email: ADMIN_EMAIL } });
+  await register({ name: 'Admin', email: ADMIN_EMAIL, password: 'admin1234', role: 'admin' });
+  console.log(`Admin account ready → ${ADMIN_EMAIL} / admin1234`);
+}
+
 async function main() {
+  if (process.argv.includes('--admin')) {
+    await seedAdmin();
+    return;
+  }
   if (process.argv.includes('--friend')) {
     await seedFriend();
     return;
@@ -89,6 +103,7 @@ async function main() {
   });
 
   console.log(`Demo account ready → ${EMAIL} / ${PASSWORD}`);
+  await seedAdmin();
 }
 
 main()

@@ -14,6 +14,8 @@ How each requirement from the project plan is implemented.
 | Prevent access to other users' private records | See authorization row; the sync pull only ever returns the caller's rows. |
 | Rate-limit sensitive auth endpoints | `/auth/login` and `/auth/register`: 20 requests / 15 min per IP; whole API: 600 / min. Set `TRUST_PROXY` behind a load balancer. |
 | Don't send unnecessary data to third-party AI | V1 has no AI integration — no financial data leaves your server. |
+| Admin access without exposing finances | Accounts have a `role`, and the two roles are separate: `requireAdmin` guards `/api/admin`, and `requireMember` keeps admin accounts out of every ledger route, so an admin account can never hold or sync financial data. The role and the disabled flag are read from the database on **every** request, so demoting or disabling takes effect at once, not when the access token expires. Admin routes return counts and health only — never amounts, descriptions, notes or ledger contacts (asserted in `admin.test.js`). Admins cannot change their own role or disable, reset or delete their own account; another admin's account must be demoted before it can be disabled or deleted. Nobody can become an admin from the app: the first one is made with `npm run admin:grant -- <email> --create`. |
+| Audit trail | Sign-ups, sign-ins, failed sign-ins (with the reason and IP) and every admin action are written to `AuditLog`, which keeps the target's email after the account is deleted. One-time passwords are never logged. Entries older than a year are pruned daily. |
 | Plan data deletion/export | Deleting an account cascades all its rows (`onDelete: Cascade`); a user-facing export/delete flow is planned for V2. |
 
 ## Tokens and sessions
@@ -22,6 +24,10 @@ How each requirement from the project plan is implemented.
 - **Refresh token**: 48 random bytes, 30 days, stored **only as a SHA-256 hash**,
   **single-use** (rotated on every refresh with an atomic conditional update, so
   two concurrent refreshes can't both succeed), revoked on logout, pruned daily.
+- Changing the password, an admin password reset, "sign out everywhere" and
+  disabling an account all revoke every refresh token of the account.
+- A disabled account gets `403 ACCOUNT_DISABLED` at sign-in only after the
+  correct password, so the flag doesn't reveal which emails exist.
 - The PWA keeps tokens in `localStorage` so it can open offline. Because of
   that, the page ships a strict Content-Security-Policy (`script-src 'self'`,
   no inline scripts, `connect-src 'self' https://open.er-api.com` (exchange rates, only when the user converts their currency), `object-src 'none'`,
@@ -41,6 +47,7 @@ How each requirement from the project plan is implemented.
 
 - Tokens in `localStorage` (mitigated by CSP) rather than httpOnly cookies — a
   deliberate trade-off for offline-first startup.
-- No email verification / password reset yet (needs an email provider — V2/V5).
+- No email verification or self-service password reset yet (needs an email
+  provider — V2/V5). Until then an admin can issue a one-time password.
 - Rate limiting uses in-memory counters; use a shared store (e.g. Redis) when
   running more than one server instance.
